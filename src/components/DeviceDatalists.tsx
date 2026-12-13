@@ -1,29 +1,27 @@
 import { useMemo } from 'react';
 import { useAppStore } from '../store/useAppStore';
 import { DEFAULT_CONDITIONS, DEFAULT_CONTRACTS, DEFAULT_COUNTRIES } from '../utils/devices';
+import { getUniqueFieldValues } from '../utils/suggestions';
 
 export function DeviceDatalists() {
   const devices = useAppStore((s) => s.devices);
 
-  const departments = useMemo(
-    () =>
-      [...new Set(devices.map((d) => d.department).filter(Boolean))].sort((a, b) =>
-        a.localeCompare(b, 'ar')
-      ),
+  const departments = useMemo(() => getUniqueFieldValues(devices, 'department'), [devices]);
+  const deviceNames = useMemo(() => getUniqueFieldValues(devices, 'deviceName'), [devices]);
+  const brands = useMemo(() => getUniqueFieldValues(devices, 'brand'), [devices]);
+  const models = useMemo(() => getUniqueFieldValues(devices, 'model'), [devices]);
+  const countries = useMemo(
+    () => getUniqueFieldValues(devices, 'originCountry', DEFAULT_COUNTRIES),
     [devices]
   );
-
-  const conditions = useMemo(() => {
-    const dynamic = devices.map((d) => d.condition).filter(Boolean);
-    return [...new Set([...DEFAULT_CONDITIONS, ...dynamic])].sort((a, b) =>
-      a.localeCompare(b, 'ar')
-    );
-  }, [devices]);
-
-  const contracts = useMemo(() => {
-    const dynamic = devices.map((d) => d.maintenanceContract).filter(Boolean);
-    return [...new Set([...DEFAULT_CONTRACTS, ...dynamic])];
-  }, [devices]);
+  const contracts = useMemo(
+    () => getUniqueFieldValues(devices, 'maintenanceContract', DEFAULT_CONTRACTS),
+    [devices]
+  );
+  const conditions = useMemo(
+    () => getUniqueFieldValues(devices, 'condition', DEFAULT_CONDITIONS),
+    [devices]
+  );
 
   return (
     <>
@@ -32,8 +30,23 @@ export function DeviceDatalists() {
           <option key={d} value={d} />
         ))}
       </datalist>
+      <datalist id="device-name-list">
+        {deviceNames.map((d) => (
+          <option key={d} value={d} />
+        ))}
+      </datalist>
+      <datalist id="brand-list">
+        {brands.map((b) => (
+          <option key={b} value={b} />
+        ))}
+      </datalist>
+      <datalist id="model-list">
+        {models.map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
       <datalist id="country-list">
-        {DEFAULT_COUNTRIES.map((c) => (
+        {countries.map((c) => (
           <option key={c} value={c} />
         ))}
       </datalist>

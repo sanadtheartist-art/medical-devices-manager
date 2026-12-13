@@ -106,6 +106,7 @@ function EditDeviceModalInner({
             <div>
               <label className="block text-xs font-bold mb-1">{fieldNames.deviceName}</label>
               <input
+                list="device-name-list"
                 value={form.deviceName}
                 onChange={(e) => setField('deviceName', e.target.value)}
                 required
@@ -116,6 +117,7 @@ function EditDeviceModalInner({
             <div>
               <label className="block text-xs font-bold mb-1">{fieldNames.brand}</label>
               <input
+                list="brand-list"
                 value={form.brand}
                 onChange={(e) => setField('brand', e.target.value)}
                 className="w-full px-3 py-2 rounded-xl text-sm theme-input"
@@ -125,6 +127,7 @@ function EditDeviceModalInner({
             <div>
               <label className="block text-xs font-bold mb-1">{fieldNames.model}</label>
               <input
+                list="model-list"
                 value={form.model}
                 onChange={(e) => setField('model', e.target.value)}
                 className="w-full px-3 py-2 rounded-xl text-sm theme-input"
