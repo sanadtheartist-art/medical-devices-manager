@@ -40,6 +40,7 @@ export function App() {
         if (user) {
           setAuthState(user.email || 'user', false);
           setSyncStatus('جاري الاتصال بقاعدة البيانات...', 'warning');
+          void useAppStore.getState().loadCloudSnapshots();
 
           unsubFirestore = subscribeGlobalState(
             (data) => {

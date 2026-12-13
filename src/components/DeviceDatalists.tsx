@@ -5,22 +5,35 @@ import { getUniqueFieldValues } from '../utils/suggestions';
 
 export function DeviceDatalists() {
   const devices = useAppStore((s) => s.devices);
+  const snapshotDevices = useAppStore((s) => s.snapshotDevices);
 
-  const departments = useMemo(() => getUniqueFieldValues(devices, 'department'), [devices]);
-  const deviceNames = useMemo(() => getUniqueFieldValues(devices, 'deviceName'), [devices]);
-  const brands = useMemo(() => getUniqueFieldValues(devices, 'brand'), [devices]);
-  const models = useMemo(() => getUniqueFieldValues(devices, 'model'), [devices]);
+  const departments = useMemo(
+    () => getUniqueFieldValues(devices, snapshotDevices, 'department'),
+    [devices, snapshotDevices]
+  );
+  const deviceNames = useMemo(
+    () => getUniqueFieldValues(devices, snapshotDevices, 'deviceName'),
+    [devices, snapshotDevices]
+  );
+  const brands = useMemo(
+    () => getUniqueFieldValues(devices, snapshotDevices, 'brand'),
+    [devices, snapshotDevices]
+  );
+  const models = useMemo(
+    () => getUniqueFieldValues(devices, snapshotDevices, 'model'),
+    [devices, snapshotDevices]
+  );
   const countries = useMemo(
-    () => getUniqueFieldValues(devices, 'originCountry', DEFAULT_COUNTRIES),
-    [devices]
+    () => getUniqueFieldValues(devices, snapshotDevices, 'originCountry', DEFAULT_COUNTRIES),
+    [devices, snapshotDevices]
   );
   const contracts = useMemo(
-    () => getUniqueFieldValues(devices, 'maintenanceContract', DEFAULT_CONTRACTS),
-    [devices]
+    () => getUniqueFieldValues(devices, snapshotDevices, 'maintenanceContract', DEFAULT_CONTRACTS),
+    [devices, snapshotDevices]
   );
   const conditions = useMemo(
-    () => getUniqueFieldValues(devices, 'condition', DEFAULT_CONDITIONS),
-    [devices]
+    () => getUniqueFieldValues(devices, snapshotDevices, 'condition', DEFAULT_CONDITIONS),
+    [devices, snapshotDevices]
   );
 
   return (

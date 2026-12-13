@@ -1,9 +1,11 @@
 import { toast } from 'sonner';
 import { create } from 'zustand';
 import {
+  fetchCloudSnapshots,
   pushGlobalState,
 } from '../services/firebase';
 import type {
+  CloudSnapshot,
   Device,
   FieldNames,
   HistoryEntry,
@@ -22,7 +24,52 @@ import {
 } from '../utils/devices';
 
 const STORAGE_KEY = 'medicalDevicesData';
+const SNAPSHOT_CACHE_KEY = 'medicalDevicesSnapshotDevices';
 const THEME_KEY = 'theme';
+
+function loadCachedSnapshotDevices(): Device[] {
+  try {
+    const raw = localStorage.getItem(SNAPSHOT_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Partial<Device>[];
+    return Array.isArray(parsed) ? parsed.map(normalizeDevice) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCachedSnapshotDevices(devices: Device[]) {
+  try {
+    localStorage.setItem(SNAPSHOT_CACHE_KEY, JSON.stringify(devices));
+  } catch {
+    // ignore cache quota errors
+  }
+}
+
+function extractUniqueSnapshotDevices(snapshots: CloudSnapshot[]): Device[] {
+  const seen = new Set<string>();
+  const result: Device[] = [];
+  for (const snap of snapshots) {
+    const list = snap.data?.devices || [];
+    for (const raw of list) {
+      const d = normalizeDevice(raw);
+      const key = [
+        d.department.toLowerCase(),
+        d.deviceName.toLowerCase(),
+        d.brand.toLowerCase(),
+        d.model.toLowerCase(),
+        d.originCountry.toLowerCase(),
+        d.maintenanceContract.toLowerCase(),
+        d.condition.toLowerCase(),
+      ].join('|');
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push(d);
+      }
+    }
+  }
+  return result;
+}
 
 function loadInitialTheme(): ThemeName {
   try {
@@ -80,6 +127,10 @@ interface AppStoreState extends PersistedPayload {
   authChecking: boolean;
   syncStatusText: string;
   syncStatusType: SyncStatusType;
+  cloudSnapshots: CloudSnapshot[];
+  snapshotDevices: Device[];
+  snapshotsLoading: boolean;
+  snapshotsError: string;
 
   setTheme: (theme: ThemeName) => void;
   cycleTheme: () => void;
@@ -88,6 +139,7 @@ interface AppStoreState extends PersistedPayload {
   setAuthState: (userEmail: string | null, authChecking?: boolean) => void;
   setLocalMode: (enabled: boolean) => void;
   setSyncStatus: (text: string, type: SyncStatusType) => void;
+  loadCloudSnapshots: () => Promise<void>;
 
   addDevice: (device: Device) => void;
   updateDevice: (index: number, device: Device) => void;
@@ -150,6 +202,10 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   authChecking: true,
   syncStatusText: 'جاري التحقق من تسجيل الدخول...',
   syncStatusType: 'warning',
+  cloudSnapshots: [],
+  snapshotDevices: loadCachedSnapshotDevices(),
+  snapshotsLoading: false,
+  snapshotsError: '',
 
   setTheme: (theme) => {
     const valid = THEMES.includes(theme) ? theme : 'dark-blue';
@@ -184,6 +240,28 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   setSyncStatus: (syncStatusText, syncStatusType) =>
     set({ syncStatusText, syncStatusType }),
+
+  loadCloudSnapshots: async () => {
+    if (!get().isAuthenticated) return;
+    set({ snapshotsLoading: true, snapshotsError: '' });
+    try {
+      const list = await fetchCloudSnapshots();
+      const extracted = extractUniqueSnapshotDevices(list);
+      saveCachedSnapshotDevices(extracted);
+      set({
+        cloudSnapshots: list,
+        snapshotDevices: extracted,
+        snapshotsLoading: false,
+        snapshotsError: '',
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'خطأ غير معروف';
+      set({
+        snapshotsLoading: false,
+        snapshotsError: 'فشل تحميل القائمة: تأكد من تفعيل الفهرسة (Indexes) في Firebase. ' + msg,
+      });
+    }
+  },
 
   addDevice: (device) => {
     const normalized = normalizeDevice(device);

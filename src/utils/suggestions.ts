@@ -9,17 +9,26 @@ export interface DeviceTemplateSuggestion {
   maintenanceContract: string;
   condition: string;
   department: string;
-  count: number;
+  activeCount: number;
+  snapshotCount: number;
+  source: 'active' | 'snapshot' | 'both';
 }
 
 export function getUniqueFieldValues(
-  devices: Device[],
+  activeDevices: Device[],
+  snapshotDevices: Device[],
   field: keyof Device,
   defaults: string[] = []
 ): string[] {
   const counts = new Map<string, number>();
 
-  for (const d of devices) {
+  for (const d of activeDevices) {
+    const val = (d[field] || '').toString().trim();
+    if (!val || val === '-') continue;
+    counts.set(val, (counts.get(val) || 0) + 2);
+  }
+
+  for (const d of snapshotDevices) {
     const val = (d[field] || '').toString().trim();
     if (!val || val === '-') continue;
     counts.set(val, (counts.get(val) || 0) + 1);
@@ -38,9 +47,10 @@ export function getUniqueFieldValues(
 }
 
 export function getDeviceSuggestions(
-  devices: Device[],
+  activeDevices: Device[],
+  snapshotDevices: Device[],
   query: { deviceName?: string; brand?: string; model?: string; department?: string },
-  limit = 6
+  limit = 8
 ): DeviceTemplateSuggestion[] {
   const qName = (query.deviceName || '').trim().toLowerCase();
   const qBrand = (query.brand || '').trim().toLowerCase();
@@ -50,15 +60,15 @@ export function getDeviceSuggestions(
 
   const map = new Map<string, DeviceTemplateSuggestion>();
 
-  for (const d of devices) {
+  const addRecord = (d: Device, isSnapshot: boolean) => {
     const dName = (d.deviceName || '').trim();
     const dBrand = (d.brand || '').trim();
     const dModel = (d.model || '').trim();
-    if (!dName && !dBrand && !dModel) continue;
+    if (!dName && !dBrand && !dModel) return;
 
-    if (qName && !dName.toLowerCase().includes(qName)) continue;
-    if (qBrand && !dBrand.toLowerCase().includes(qBrand)) continue;
-    if (qModel && !dModel.toLowerCase().includes(qModel)) continue;
+    if (qName && !dName.toLowerCase().includes(qName)) return;
+    if (qBrand && !dBrand.toLowerCase().includes(qBrand)) return;
+    if (qModel && !dModel.toLowerCase().includes(qModel)) return;
 
     const key = [
       dName.toLowerCase(),
@@ -70,7 +80,13 @@ export function getDeviceSuggestions(
 
     const existing = map.get(key);
     if (existing) {
-      existing.count++;
+      if (isSnapshot) {
+        existing.snapshotCount++;
+        existing.source = existing.activeCount > 0 ? 'both' : 'snapshot';
+      } else {
+        existing.activeCount++;
+        existing.source = existing.snapshotCount > 0 ? 'both' : 'active';
+      }
     } else {
       map.set(key, {
         key,
@@ -81,48 +97,24 @@ export function getDeviceSuggestions(
         maintenanceContract: (d.maintenanceContract || 'لا يوجد').trim() || 'لا يوجد',
         condition: (d.condition || '').trim(),
         department: (d.department || '').trim(),
-        count: 1,
+        activeCount: isSnapshot ? 0 : 1,
+        snapshotCount: isSnapshot ? 1 : 0,
+        source: isSnapshot ? 'snapshot' : 'active',
       });
     }
-  }
+  };
+
+  for (const d of activeDevices) addRecord(d, false);
+  for (const d of snapshotDevices) addRecord(d, true);
 
   return Array.from(map.values())
     .sort((a, b) => {
       const aStarts = qName && a.deviceName.toLowerCase().startsWith(qName) ? 1 : 0;
       const bStarts = qName && b.deviceName.toLowerCase().startsWith(qName) ? 1 : 0;
       if (aStarts !== bStarts) return bStarts - aStarts;
-      return b.count - a.count || a.deviceName.localeCompare(b.deviceName, 'ar');
+      const aScore = a.activeCount * 2 + a.snapshotCount;
+      const bScore = b.activeCount * 2 + b.snapshotCount;
+      return bScore - aScore || a.deviceName.localeCompare(b.deviceName, 'ar');
     })
     .slice(0, limit);
-}
-
-export function getFieldAutocompleteSuggestions(
-  devices: Device[],
-  field: keyof Device,
-  currentValue: string,
-  context?: { deviceName?: string; brand?: string }
-): string[] {
-  const q = currentValue.trim().toLowerCase();
-  const cName = (context?.deviceName || '').trim().toLowerCase();
-  const cBrand = (context?.brand || '').trim().toLowerCase();
-
-  const scoreMap = new Map<string, number>();
-
-  for (const d of devices) {
-    const val = (d[field] || '').toString().trim();
-    if (!val || val === '-') continue;
-    if (q && !val.toLowerCase().includes(q)) continue;
-
-    let weight = 1;
-    if (cName && (d.deviceName || '').trim().toLowerCase() === cName) weight += 5;
-    if (cBrand && (d.brand || '').trim().toLowerCase() === cBrand) weight += 3;
-    if (q && val.toLowerCase().startsWith(q)) weight += 2;
-
-    scoreMap.set(val, (scoreMap.get(val) || 0) + weight);
-  }
-
-  return Array.from(scoreMap.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ar'))
-    .slice(0, 12)
-    .map(([val]) => val);
 }

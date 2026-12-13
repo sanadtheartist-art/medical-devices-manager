@@ -40,6 +40,7 @@ function loadAutoSuggestPref(): boolean {
 
 export function InputTab() {
   const devices = useAppStore((s) => s.devices);
+  const snapshotDevices = useAppStore((s) => s.snapshotDevices);
   const fieldNames = useAppStore((s) => s.fieldNames);
   const addDevice = useAppStore((s) => s.addDevice);
   const importDevices = useAppStore((s) => s.importDevices);
@@ -70,13 +71,23 @@ export function InputTab() {
   };
 
   const suggestions = useMemo(() => {
-    if (!autoSuggest || dismissedSuggestions || devices.length === 0) return [];
-    return getDeviceSuggestions(devices, {
+    if (!autoSuggest || dismissedSuggestions || (devices.length === 0 && snapshotDevices.length === 0)) {
+      return [];
+    }
+    return getDeviceSuggestions(devices, snapshotDevices, {
       deviceName: form.deviceName,
       brand: form.brand,
       model: form.model,
     });
-  }, [autoSuggest, dismissedSuggestions, devices, form.deviceName, form.brand, form.model]);
+  }, [
+    autoSuggest,
+    dismissedSuggestions,
+    devices,
+    snapshotDevices,
+    form.deviceName,
+    form.brand,
+    form.model,
+  ]);
 
   const applySuggestion = (s: DeviceTemplateSuggestion) => {
     setForm((prev) => ({
@@ -325,7 +336,7 @@ export function InputTab() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold" style={{ color: 'var(--primary)' }}>
                   <MagicWand size={16} weight="duotone" />
-                  <span>اقتراحات تلقائية من قاعدة البيانات (اضغط لإكمال الحقول):</span>
+                  <span>اقتراحات تلقائية من قاعدة البيانات واللقطات المحفوظة (اضغط لإكمال الحقول):</span>
                 </div>
                 <button
                   type="button"
@@ -353,12 +364,24 @@ export function InputTab() {
                           .join(' • ') || 'بدون تفاصيل إضافية'}
                       </div>
                     </div>
-                    <span
-                      className="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 font-num"
-                      style={{ background: 'rgba(var(--primary-rgb), 0.16)', color: 'var(--primary)' }}
-                    >
-                      ×{s.count}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {s.source === 'snapshot' && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400">
+                          من اللقطات
+                        </span>
+                      )}
+                      {s.source === 'both' && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">
+                          حالي + لقطات
+                        </span>
+                      )}
+                      <span
+                        className="px-2 py-0.5 rounded-full text-[10px] font-extrabold font-num"
+                        style={{ background: 'rgba(var(--primary-rgb), 0.16)', color: 'var(--primary)' }}
+                      >
+                        ×{s.activeCount + s.snapshotCount}
+                      </span>
+                    </div>
                   </button>
                 ))}
               </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ArrowsClockwise,
   Camera,
@@ -12,7 +12,6 @@ import { toast } from 'sonner';
 import {
   createCloudSnapshot,
   deleteCloudSnapshot,
-  fetchCloudSnapshots,
   getCloudSnapshotById,
 } from '../../services/firebase';
 import { useAppStore } from '../../store/useAppStore';
@@ -31,52 +30,14 @@ export function HistoryTab() {
   const syncNowToFirebase = useAppStore((s) => s.syncNowToFirebase);
   const restoreFullPayload = useAppStore((s) => s.restoreFullPayload);
   const clearHistory = useAppStore((s) => s.clearHistory);
+  const snapshots = useAppStore((s) => s.cloudSnapshots);
+  const loadingSnapshots = useAppStore((s) => s.snapshotsLoading);
+  const snapshotError = useAppStore((s) => s.snapshotsError);
+  const loadSnapshots = useAppStore((s) => s.loadCloudSnapshots);
 
   const [snapshotName, setSnapshotName] = useState('');
-  const [snapshots, setSnapshots] = useState<CloudSnapshot[]>([]);
-  const [loadingSnapshots, setLoadingSnapshots] = useState(isAuthenticated);
-  const [snapshotError, setSnapshotError] = useState('');
   const [creatingSnapshot, setCreatingSnapshot] = useState(false);
   const [migrating, setMigrating] = useState(false);
-
-  const loadSnapshots = useCallback(async () => {
-    if (!isAuthenticated) return;
-    setLoadingSnapshots(true);
-    setSnapshotError('');
-    try {
-      const list = await fetchCloudSnapshots();
-      setSnapshots(list);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'خطأ غير معروف';
-      setSnapshotError('فشل تحميل القائمة: تأكد من تفعيل الفهرسة (Indexes) في Firebase. ' + msg);
-    } finally {
-      setLoadingSnapshots(false);
-    }
-  }, [isAuthenticated]);
-
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    let active = true;
-    fetchCloudSnapshots()
-      .then((list) => {
-        if (active) {
-          setSnapshots(list);
-          setSnapshotError('');
-        }
-      })
-      .catch((err: unknown) => {
-        if (active) {
-          const msg = err instanceof Error ? err.message : 'خطأ غير معروف';
-          setSnapshotError('فشل تحميل القائمة: تأكد من تفعيل الفهرسة (Indexes) في Firebase. ' + msg);
-        }
-      })
-      .finally(() => {
-        if (active) setLoadingSnapshots(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isAuthenticated]);
 
   const handleMigrate = async () => {
     if (
