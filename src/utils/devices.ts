@@ -1,0 +1,150 @@
+import type { Device, FieldNames, PrintSettings, ThemeName } from '../types';
+
+export const THEMES: ThemeName[] = [
+  'light',
+  'dark-blue',
+  'dark-emerald',
+  'dark-ruby',
+  'dark-gold',
+];
+
+export const THEME_META: Record<ThemeName, { icon: string; label: string }> = {
+  light: { icon: '☀️', label: 'الوضع الفاتح' },
+  'dark-blue': { icon: '🌙', label: 'ليلي أزرق' },
+  'dark-emerald': { icon: '🌲', label: 'ليلي زمردي' },
+  'dark-ruby': { icon: '🔥', label: 'ليلي ياقوتي' },
+  'dark-gold': { icon: '✨', label: 'ليلي ذهبي' },
+};
+
+export const DEFAULT_FIELD_NAMES: FieldNames = {
+  department: 'القسم',
+  deviceName: 'اسم الجهاز',
+  brand: 'الماركة',
+  model: 'الموديل',
+  serialNumber: 'الرقم المسلسل',
+  originCountry: 'بلد المنشأ',
+  supplyDate: 'تاريخ التوريد',
+  maintenanceContract: 'عقد الصيانة',
+  condition: 'الحالة الفنية',
+  notes: 'ملاحظات',
+};
+
+export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
+  headerLogo: '',
+  headerText: '',
+  headerSubtitle: '',
+  footerText: 'DESIGNED BY : MAHMOUD SANAD',
+  footerLogo: '',
+  watermark: '',
+  watermarkOpacity: 12,
+  showPageNumbers: true,
+  showDate: true,
+  showWatermark: true,
+  primaryColor: '#667eea',
+  pageSize: 'A4',
+};
+
+export const DEFAULT_COUNTRIES = [
+  'الصين',
+  'المانيا',
+  'امريكا',
+  'ايطالي',
+  'يابانيه',
+  'كوريا',
+  'تركيا',
+  'هولندا',
+  'مصري',
+  'صينيه',
+  'اندونيسي',
+];
+
+export const DEFAULT_CONTRACTS = [
+  'لا يوجد',
+  'المجموعه المصريه',
+  'نيو فيجين',
+  'المكتب العلمي للتجاره',
+  'كيميت',
+  'لايف كير',
+];
+
+export const DEFAULT_CONDITIONS = [
+  'صالح',
+  'غير صالح',
+  'تعمل',
+  'لا تعمل',
+  'تحت الصيانة',
+  'تعمل جزئياً',
+  'مُعطلة',
+  'متقاعدة',
+];
+
+export function normalizeDevice(d: Partial<Device>): Device {
+  return {
+    department: (d.department || '').toString().trim(),
+    deviceName: (d.deviceName || '').toString().trim(),
+    brand: (d.brand || '').toString().trim(),
+    model: (d.model || '').toString().trim(),
+    serialNumber: (d.serialNumber || '').toString().trim(),
+    originCountry: (d.originCountry || '').toString().trim(),
+    supplyDate: (d.supplyDate || '').toString().trim(),
+    maintenanceContract: (d.maintenanceContract || 'لا يوجد').toString().trim() || 'لا يوجد',
+    condition: (d.condition || '').toString().trim(),
+    notes: (d.notes || '-').toString().trim() || '-',
+  };
+}
+
+export function normalizeCondition(val: unknown): string {
+  if (!val) return 'غير محدد';
+  const v = val.toString().trim();
+  if (/يعمل|تعمل|working|good|ok|سليم/i.test(v) && !/لا يعمل|لا تعمل|جزئ/i.test(v)) return 'تعمل';
+  if (/لا يعمل|لا تعمل|not working|broken|عطل/i.test(v)) return 'لا تعمل';
+  if (/جزئ|partial/i.test(v)) return 'تعمل جزئياً';
+  if (/صيانة|maintenance|repair/i.test(v)) return 'تحت الصيانة';
+  if (/معطل|مُعطل/i.test(v)) return 'مُعطلة';
+  if (/متقاعد|retire|خارج/i.test(v)) return 'متقاعدة';
+  return v || 'غير محدد';
+}
+
+export function isGoodCondition(cond: string): boolean {
+  const c = (cond || '').trim();
+  return c === 'صالح' || c === 'تعمل' || c === 'يعمل' || c === 'سليم';
+}
+
+export function isBadCondition(cond: string): boolean {
+  const c = (cond || '').trim();
+  return c === 'غير صالح' || c === 'لا تعمل' || c === 'لا يعمل' || c === 'مُعطلة' || c === 'معطل';
+}
+
+export function isMaintenanceCondition(cond: string): boolean {
+  const c = (cond || '').trim();
+  return c === 'تحت الصيانة' || c === 'تعمل جزئياً';
+}
+
+export function sortDevicesList(devices: Device[]): Device[] {
+  return [...devices].sort(
+    (a, b) =>
+      (a.department || '').localeCompare(b.department || '', 'ar') ||
+      (a.deviceName || '').localeCompare(b.deviceName || '', 'ar') ||
+      (a.condition || '').localeCompare(b.condition || '', 'ar')
+  );
+}
+
+export function adjustColor(hex: string, amount: number): string {
+  let c = (hex || '#667eea').replace('#', '');
+  if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+  const num = parseInt(c, 16);
+  if (Number.isNaN(num)) return '#4c51bf';
+  const r = Math.min(255, Math.max(0, (num >> 16) + amount));
+  const g = Math.min(255, Math.max(0, ((num >> 8) & 0x00ff) + amount));
+  const b = Math.min(255, Math.max(0, (num & 0x0000ff) + amount));
+  return '#' + (0x1000000 + r * 0x10000 + g * 0x100 + b).toString(16).slice(1);
+}
+
+export function escapeHtml(str: string): string {
+  return (str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}

@@ -1,0 +1,413 @@
+import { toast } from 'sonner';
+import { create } from 'zustand';
+import {
+  pushGlobalState,
+} from '../services/firebase';
+import type {
+  Device,
+  FieldNames,
+  HistoryEntry,
+  PersistedPayload,
+  PrintSettings,
+  SyncStatusType,
+  TabId,
+  ThemeName,
+} from '../types';
+import {
+  DEFAULT_FIELD_NAMES,
+  DEFAULT_PRINT_SETTINGS,
+  THEMES,
+  normalizeDevice,
+  sortDevicesList,
+} from '../utils/devices';
+
+const STORAGE_KEY = 'medicalDevicesData';
+const THEME_KEY = 'theme';
+
+function loadInitialTheme(): ThemeName {
+  try {
+    const saved = localStorage.getItem(THEME_KEY) as ThemeName | null;
+    if (saved && THEMES.includes(saved)) return saved;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      return 'dark-blue';
+    }
+  } catch {
+    // ignore
+  }
+  return 'dark-blue';
+}
+
+function loadInitialPayload(): PersistedPayload {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const data = JSON.parse(raw) as Partial<PersistedPayload>;
+      return {
+        devices: (data.devices || []).map(normalizeDevice),
+        history: data.history || [],
+        facilityName: data.facilityName || 'مستشفي دهب المركزي',
+        logoUrl: data.logoUrl || '',
+        fieldNames: { ...DEFAULT_FIELD_NAMES, ...(data.fieldNames || {}) },
+        printSettings: { ...DEFAULT_PRINT_SETTINGS, ...(data.printSettings || {}) },
+      };
+    }
+  } catch (e) {
+    console.warn('Failed to load localStorage data:', e);
+  }
+  return {
+    devices: [],
+    history: [],
+    facilityName: 'مستشفي دهب المركزي',
+    logoUrl: '',
+    fieldNames: { ...DEFAULT_FIELD_NAMES },
+    printSettings: { ...DEFAULT_PRINT_SETTINGS },
+  };
+}
+
+let isSyncingLocal = false;
+
+export function getIsSyncingLocal() {
+  return isSyncingLocal;
+}
+
+interface AppStoreState extends PersistedPayload {
+  theme: ThemeName;
+  activeTab: TabId;
+  editingDeviceIndex: number | null;
+  userEmail: string | null;
+  isAuthenticated: boolean;
+  isLocalMode: boolean;
+  authChecking: boolean;
+  syncStatusText: string;
+  syncStatusType: SyncStatusType;
+
+  setTheme: (theme: ThemeName) => void;
+  cycleTheme: () => void;
+  setActiveTab: (tab: TabId) => void;
+  setEditingDeviceIndex: (idx: number | null) => void;
+  setAuthState: (userEmail: string | null, authChecking?: boolean) => void;
+  setLocalMode: (enabled: boolean) => void;
+  setSyncStatus: (text: string, type: SyncStatusType) => void;
+
+  addDevice: (device: Device) => void;
+  updateDevice: (index: number, device: Device) => void;
+  deleteDevice: (index: number) => void;
+  importDevices: (devices: Device[]) => void;
+  clearAllDevices: () => void;
+  clearHistory: () => void;
+
+  updateFacilitySettings: (facilityName: string, logoUrl: string) => void;
+  updatePrintSettings: (patch: Partial<PrintSettings>) => void;
+  updateFieldNames: (fieldNames: FieldNames) => void;
+
+  applyRemotePayload: (data: Partial<PersistedPayload>) => void;
+  restoreFullPayload: (payload: PersistedPayload) => Promise<boolean>;
+  syncNowToFirebase: () => Promise<boolean>;
+}
+
+const initialPayload = loadInitialPayload();
+const initialTheme = loadInitialTheme();
+if (typeof document !== 'undefined') {
+  document.documentElement.setAttribute('data-theme', initialTheme);
+}
+
+function makeHistoryEntry(
+  action: HistoryEntry['action'],
+  device: Pick<Device, 'deviceName' | 'department'>
+): HistoryEntry {
+  const icons: Record<string, string> = {
+    add: '➕',
+    edit: '✏️',
+    delete: '🗑️',
+    import: '📥',
+  };
+  return {
+    action,
+    icon: icons[action] || '📝',
+    text: `${device.deviceName} - ${device.department}`,
+    time: new Date().toLocaleString('ar-EG'),
+    ts: Date.now(),
+  };
+}
+
+function persistLocal(state: PersistedPayload) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    console.warn('localStorage save error:', e);
+    toast.error('مساحة التخزين المحلي ممتلئة — قد لا تُحفظ بعض الصور أو البيانات محلياً');
+  }
+}
+
+export const useAppStore = create<AppStoreState>((set, get) => ({
+  ...initialPayload,
+  theme: initialTheme,
+  activeTab: 'input',
+  editingDeviceIndex: null,
+  userEmail: null,
+  isAuthenticated: false,
+  isLocalMode: false,
+  authChecking: true,
+  syncStatusText: 'جاري التحقق من تسجيل الدخول...',
+  syncStatusType: 'warning',
+
+  setTheme: (theme) => {
+    const valid = THEMES.includes(theme) ? theme : 'dark-blue';
+    document.documentElement.setAttribute('data-theme', valid);
+    localStorage.setItem(THEME_KEY, valid);
+    set({ theme: valid });
+  },
+
+  cycleTheme: () => {
+    const current = get().theme;
+    const next = THEMES[(THEMES.indexOf(current) + 1) % THEMES.length];
+    get().setTheme(next);
+  },
+
+  setActiveTab: (tab) => set({ activeTab: tab }),
+  setEditingDeviceIndex: (idx) => set({ editingDeviceIndex: idx }),
+
+  setAuthState: (userEmail, authChecking = false) =>
+    set((state) => ({
+      userEmail,
+      isAuthenticated: !!userEmail,
+      authChecking,
+      isLocalMode: userEmail ? false : state.isLocalMode,
+    })),
+
+  setLocalMode: (enabled) =>
+    set({
+      isLocalMode: enabled,
+      syncStatusText: enabled ? 'وضع محلي (بدون سحابة)' : 'يلزم تسجيل الدخول',
+      syncStatusType: 'warning',
+    }),
+
+  setSyncStatus: (syncStatusText, syncStatusType) =>
+    set({ syncStatusText, syncStatusType }),
+
+  addDevice: (device) => {
+    const normalized = normalizeDevice(device);
+    const entry = makeHistoryEntry('add', normalized);
+    set((s) => {
+      const devices = sortDevicesList([...s.devices, normalized]);
+      const history = [entry, ...s.history].slice(0, 200);
+      const next: PersistedPayload = {
+        devices,
+        history,
+        facilityName: s.facilityName,
+        logoUrl: s.logoUrl,
+        fieldNames: s.fieldNames,
+        printSettings: s.printSettings,
+      };
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  updateDevice: (index, device) => {
+    const normalized = normalizeDevice(device);
+    set((s) => {
+      const prev = s.devices[index] || normalized;
+      const entry = makeHistoryEntry('edit', prev);
+      const updated = [...s.devices];
+      updated[index] = normalized;
+      const devices = sortDevicesList(updated);
+      const history = [entry, ...s.history].slice(0, 200);
+      const next: PersistedPayload = {
+        devices,
+        history,
+        facilityName: s.facilityName,
+        logoUrl: s.logoUrl,
+        fieldNames: s.fieldNames,
+        printSettings: s.printSettings,
+      };
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  deleteDevice: (index) => {
+    set((s) => {
+      const target = s.devices[index];
+      if (!target) return s;
+      const entry = makeHistoryEntry('delete', target);
+      const devices = s.devices.filter((_, idx) => idx !== index);
+      const history = [entry, ...s.history].slice(0, 200);
+      const next: PersistedPayload = {
+        devices,
+        history,
+        facilityName: s.facilityName,
+        logoUrl: s.logoUrl,
+        fieldNames: s.fieldNames,
+        printSettings: s.printSettings,
+      };
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  importDevices: (imported) => {
+    const normalizedList = imported.map(normalizeDevice);
+    const entry = makeHistoryEntry('import', {
+      deviceName: `${normalizedList.length} جهاز`,
+      department: 'استيراد Excel',
+    });
+    set((s) => {
+      const devices = sortDevicesList([...s.devices, ...normalizedList]);
+      const history = [entry, ...s.history].slice(0, 200);
+      const next: PersistedPayload = {
+        devices,
+        history,
+        facilityName: s.facilityName,
+        logoUrl: s.logoUrl,
+        fieldNames: s.fieldNames,
+        printSettings: s.printSettings,
+      };
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  clearAllDevices: () => {
+    set((s) => {
+      const next: PersistedPayload = {
+        devices: [],
+        history: s.history,
+        facilityName: s.facilityName,
+        logoUrl: s.logoUrl,
+        fieldNames: s.fieldNames,
+        printSettings: s.printSettings,
+      };
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  clearHistory: () => {
+    set((s) => {
+      const next: PersistedPayload = {
+        devices: s.devices,
+        history: [],
+        facilityName: s.facilityName,
+        logoUrl: s.logoUrl,
+        fieldNames: s.fieldNames,
+        printSettings: s.printSettings,
+      };
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  updateFacilitySettings: (facilityName, logoUrl) => {
+    set((s) => {
+      const next: PersistedPayload = {
+        devices: s.devices,
+        history: s.history,
+        facilityName: facilityName.trim() || 'نظام إدارة الأجهزة الطبية',
+        logoUrl: logoUrl.trim(),
+        fieldNames: s.fieldNames,
+        printSettings: s.printSettings,
+      };
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  updatePrintSettings: (patch) => {
+    set((s) => {
+      const next: PersistedPayload = {
+        devices: s.devices,
+        history: s.history,
+        facilityName: s.facilityName,
+        logoUrl: s.logoUrl,
+        fieldNames: s.fieldNames,
+        printSettings: { ...s.printSettings, ...patch },
+      };
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  updateFieldNames: (fieldNames) => {
+    set((s) => {
+      const next: PersistedPayload = {
+        devices: s.devices,
+        history: s.history,
+        facilityName: s.facilityName,
+        logoUrl: s.logoUrl,
+        fieldNames,
+        printSettings: s.printSettings,
+      };
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  applyRemotePayload: (data) => {
+    set((s) => {
+      const next: PersistedPayload = {
+        devices: data.devices ? data.devices.map(normalizeDevice) : s.devices,
+        history: data.history ?? s.history,
+        facilityName: data.facilityName ?? s.facilityName,
+        logoUrl: data.logoUrl ?? s.logoUrl,
+        fieldNames: data.fieldNames ? { ...DEFAULT_FIELD_NAMES, ...data.fieldNames } : s.fieldNames,
+        printSettings: data.printSettings
+          ? { ...DEFAULT_PRINT_SETTINGS, ...data.printSettings }
+          : s.printSettings,
+      };
+      persistLocal(next);
+      return next;
+    });
+  },
+
+  restoreFullPayload: async (payload) => {
+    const normalized: PersistedPayload = {
+      devices: (payload.devices || []).map(normalizeDevice),
+      history: payload.history || [],
+      facilityName: payload.facilityName || get().facilityName,
+      logoUrl: payload.logoUrl || '',
+      fieldNames: { ...DEFAULT_FIELD_NAMES, ...(payload.fieldNames || {}) },
+      printSettings: { ...DEFAULT_PRINT_SETTINGS, ...(payload.printSettings || {}) },
+    };
+    persistLocal(normalized);
+    set(normalized);
+    return get().syncNowToFirebase();
+  },
+
+  syncNowToFirebase: async () => {
+    const state = get();
+    if (!state.isAuthenticated) return false;
+
+    isSyncingLocal = true;
+    set({ syncStatusText: 'جاري المزامنة...', syncStatusType: 'warning' });
+    try {
+      await pushGlobalState({
+        devices: state.devices,
+        history: state.history,
+        facilityName: state.facilityName,
+        logoUrl: state.logoUrl,
+        fieldNames: state.fieldNames,
+        printSettings: state.printSettings,
+      });
+      set({ syncStatusText: 'تمت المزامنة', syncStatusType: 'active' });
+      return true;
+    } catch (e) {
+      console.error('Firebase sync error:', e);
+      set({ syncStatusText: 'فشل المزامنة', syncStatusType: 'error' });
+      return false;
+    } finally {
+      setTimeout(() => {
+        isSyncingLocal = false;
+      }, 500);
+    }
+  },
+}));

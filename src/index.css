@@ -1,0 +1,184 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark-blue"] {
+  --bg: #07090f;
+  --bg-secondary: #0d1117;
+  --card: #111827;
+  --card-hover: #1a2332;
+  --text: #e2e8f0;
+  --text-light: #8892a4;
+  --text-lighter: #4b5563;
+  --border: #1e293b;
+  --border-light: #0d1117;
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 48px rgba(0, 0, 0, 0.6);
+  --glass-bg: rgba(17, 24, 39, 0.85);
+  --glass-border: rgba(99, 102, 241, 0.18);
+  --primary: #818cf8;
+  --primary-dark: #6366f1;
+  --primary-rgb: 129, 140, 248;
+  --success: #10b981;
+  --danger: #f43f5e;
+  --warning: #f59e0b;
+  --info: #38bdf8;
+  --header-gradient: linear-gradient(135deg, #3730a3 0%, #1e1b4b 100%);
+}
+
+[data-theme="light"] {
+  --bg: #f1f5f9;
+  --bg-secondary: #e2e8f0;
+  --card: #ffffff;
+  --card-hover: #f8fafc;
+  --text: #0f172a;
+  --text-light: #64748b;
+  --text-lighter: #94a3b8;
+  --border: #e2e8f0;
+  --border-light: #f1f5f9;
+  --shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 40px rgba(15, 23, 42, 0.12);
+  --glass-bg: rgba(255, 255, 255, 0.9);
+  --glass-border: rgba(99, 102, 241, 0.15);
+  --primary: #6366f1;
+  --primary-dark: #4f46e5;
+  --primary-rgb: 99, 102, 241;
+  --success: #059669;
+  --danger: #e11d48;
+  --warning: #d97706;
+  --info: #0284c7;
+  --header-gradient: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+}
+
+[data-theme="dark-emerald"] {
+  --bg: #030a06;
+  --bg-secondary: #051209;
+  --card: #0a1a10;
+  --card-hover: #112018;
+  --text: #d1fae5;
+  --text-light: #6ee7b7;
+  --text-lighter: #374151;
+  --border: #0d2a18;
+  --border-light: #051209;
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 48px rgba(0, 0, 0, 0.6);
+  --glass-bg: rgba(10, 26, 16, 0.85);
+  --glass-border: rgba(16, 185, 129, 0.18);
+  --primary: #34d399;
+  --primary-dark: #10b981;
+  --primary-rgb: 52, 211, 153;
+  --success: #10b981;
+  --danger: #fb7185;
+  --warning: #fbbf24;
+  --info: #38bdf8;
+  --header-gradient: linear-gradient(135deg, #065f46 0%, #022c22 100%);
+}
+
+[data-theme="dark-ruby"] {
+  --bg: #080307;
+  --bg-secondary: #11050d;
+  --card: #1a0812;
+  --card-hover: #240d1a;
+  --text: #ffe4e6;
+  --text-light: #fda4af;
+  --text-lighter: #374151;
+  --border: #2d0f1c;
+  --border-light: #11050d;
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 48px rgba(0, 0, 0, 0.6);
+  --glass-bg: rgba(26, 8, 18, 0.85);
+  --glass-border: rgba(244, 63, 94, 0.18);
+  --primary: #fb7185;
+  --primary-dark: #f43f5e;
+  --primary-rgb: 251, 113, 133;
+  --success: #34d399;
+  --danger: #f43f5e;
+  --warning: #fbbf24;
+  --info: #38bdf8;
+  --header-gradient: linear-gradient(135deg, #9f1239 0%, #4c0519 100%);
+}
+
+[data-theme="dark-gold"] {
+  --bg: #070500;
+  --bg-secondary: #0f0a00;
+  --card: #1a1200;
+  --card-hover: #261b00;
+  --text: #fef3c7;
+  --text-light: #fbbf24;
+  --text-lighter: #374151;
+  --border: #2d2000;
+  --border-light: #0f0a00;
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 48px rgba(0, 0, 0, 0.6);
+  --glass-bg: rgba(26, 18, 0, 0.85);
+  --glass-border: rgba(245, 158, 11, 0.18);
+  --primary: #fbbf24;
+  --primary-dark: #f59e0b;
+  --primary-rgb: 251, 191, 36;
+  --success: #34d399;
+  --danger: #fb7185;
+  --warning: #f59e0b;
+  --info: #38bdf8;
+  --header-gradient: linear-gradient(135deg, #92400e 0%, #451a03 100%);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Cairo', system-ui, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  direction: rtl;
+  transition: background-color 0.35s ease, color 0.35s ease;
+  overflow-x: hidden;
+}
+
+.font-num {
+  font-family: 'Plus Jakarta Sans', 'Cairo', sans-serif;
+}
+
+.theme-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.theme-input {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.theme-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.2);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(var(--primary-rgb), 0.35);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--primary-rgb), 0.55);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
