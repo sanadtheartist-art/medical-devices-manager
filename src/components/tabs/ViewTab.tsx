@@ -31,7 +31,7 @@ import {
 import { toast } from 'sonner';
 import { getCloudinaryThumbUrl } from '../../services/cloudinary';
 import { useAppStore } from '../../store/useAppStore';
-import type { Device } from '../../types';
+import type { Device, FieldNames } from '../../types';
 import { isBadCondition, isGoodCondition, isMaintenanceCondition } from '../../utils/devices';
 import {
   copyDevicesAsTSV,
@@ -48,6 +48,16 @@ interface IndexedDevice extends Device {
 }
 
 const columnHelper = legacyCreateColumnHelper<IndexedDevice>();
+const DEVICE_CARD_FIELDS: (keyof FieldNames)[] = [
+  'department',
+  'brand',
+  'model',
+  'serialNumber',
+  'originCountry',
+  'supplyDate',
+  'maintenanceContract',
+  'notes',
+];
 
 export function ViewTab() {
   const devices = useAppStore((s) => s.devices);
@@ -76,6 +86,7 @@ export function ViewTab() {
   const [filterCountry, setFilterCountry] = useState('');
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 });
+  const [displayMode, setDisplayMode] = useState<'auto' | 'table' | 'cards'>('auto');
 
   const [quickEditMode, setQuickEditMode] = useState(false);
   const [activeCell, setActiveCell] = useState<{ absIndex: number; field: keyof Device } | null>(null);
@@ -986,35 +997,68 @@ export function ViewTab() {
             </h3>
             <p className="text-xs mt-0.5 leading-relaxed" style={{ color: 'var(--text-light)' }}>
               {quickEditMode
-                ? 'التعديل السريع مفعل: اضغط الخانة وعدّلها مباشرة.'
+                ? 'التعديل السريع مفعل في عرض الصفوف؛ استخدم زر القلم للتعديل من البطاقات.'
                 : 'افتح زر القلم لأي جهاز لتعديل بياناته كاملة.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm('هل تريد حذف جميع البيانات؟ لا يمكن التراجع!')) {
-                clearAllDevices();
-                table.setPageIndex(0);
-                setSelectedSet(new Set());
-                toast.success('تم مسح جميع البيانات', {
-                  action: {
-                    label: 'تراجع',
-                    onClick: () => {
-                      undoLastDeviceChange();
+          <div className="flex items-center gap-2 flex-wrap">
+            <div
+              role="group"
+              aria-label="طريقة عرض قائمة الأجهزة"
+              className="inline-flex items-center rounded-xl border p-1 gap-1"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              {([
+                ['auto', 'تلقائي'],
+                ['table', 'صفوف'],
+                ['cards', 'بطاقات'],
+              ] as const).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={displayMode === mode}
+                  onClick={() => {
+                    setDisplayMode(mode);
+                    setActiveCell(null);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                  style={
+                    displayMode === mode
+                      ? { background: 'var(--primary)', color: '#fff' }
+                      : { color: 'var(--text-light)' }
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm('هل تريد حذف جميع البيانات؟ لا يمكن التراجع!')) {
+                  clearAllDevices();
+                  table.setPageIndex(0);
+                  setSelectedSet(new Set());
+                  toast.success('تم مسح جميع البيانات', {
+                    action: {
+                      label: 'تراجع',
+                      onClick: () => {
+                        undoLastDeviceChange();
+                      },
                     },
-                  },
-                });
-              }
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-500 transition cursor-pointer"
-          >
-            <Trash size={14} weight="bold" />
-            <span>مسح الكل</span>
-          </button>
+                  });
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-500 transition cursor-pointer"
+            >
+              <Trash size={14} weight="bold" />
+              <span>مسح الكل</span>
+            </button>
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className={displayMode === 'cards' ? 'hidden' : displayMode === 'table' ? 'block' : 'hidden 2xl:block'}>
+          <div className="overflow-x-auto">
           <table className="w-full text-right text-xs sm:text-sm border-collapse">
             <thead>
               {table.getHeaderGroups().map((hg) => (
@@ -1076,6 +1120,95 @@ export function ViewTab() {
               )}
             </tbody>
           </table>
+          </div>
+        </div>
+
+        <div
+          className={`p-3 gap-3 ${
+            displayMode === 'table' ? 'hidden' : displayMode === 'cards' ? 'grid' : 'grid 2xl:hidden'
+          }`}
+        >
+          {table.getRowModel().rows.length === 0 ? (
+            <div className="py-10 text-center text-sm" style={{ color: 'var(--text-light)' }}>
+              لا توجد بيانات مطابقة
+            </div>
+          ) : (
+            table.getRowModel().rows.map((row, rowIndex) => {
+              const renderActionCell = (columnId: string) => {
+                const cell = row.getAllCells().find((candidate) => candidate.column.id === columnId);
+                return cell ? flexRender(cell.column.columnDef.cell, cell.getContext()) : null;
+              };
+              const condition = row.original.condition || 'غير محدد';
+              const conditionClass = isGoodCondition(condition)
+                ? 'bg-emerald-500/15 text-emerald-400'
+                : isBadCondition(condition)
+                ? 'bg-rose-500/15 text-rose-400'
+                : isMaintenanceCondition(condition)
+                ? 'bg-amber-500/15 text-amber-400'
+                : 'bg-slate-500/15 text-slate-400';
+
+              return (
+                <article
+                  key={`card-${row.id}`}
+                  className="min-w-0 rounded-xl border p-3 sm:p-4 space-y-3"
+                  style={{
+                    background: selectedSet.has(row.original.__absIndex)
+                      ? 'rgba(var(--primary-rgb), 0.08)'
+                      : 'var(--card)',
+                    borderColor: selectedSet.has(row.original.__absIndex)
+                      ? 'var(--primary)'
+                      : 'var(--border)',
+                  }}
+                >
+                  <div className="flex items-start gap-2 min-w-0">
+                    <div className="flex items-center gap-2 pt-1">
+                      <input
+                        type="checkbox"
+                        checked={selectedSet.has(row.original.__absIndex)}
+                        onChange={() => toggleRowSelection(row.original.__absIndex)}
+                        aria-label={`تحديد ${row.original.deviceName}`}
+                        style={{ accentColor: 'var(--primary)' }}
+                        className="cursor-pointer w-4 h-4"
+                      />
+                      <span className="font-bold text-xs font-num" style={{ color: 'var(--text-light)' }}>
+                        {pageIndex * pageSize + rowIndex + 1}
+                      </span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-extrabold break-words">{row.original.deviceName || '-'}</div>
+                      <div className="mt-1">
+                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${conditionClass}`}>
+                          {condition}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="shrink-0">{renderActionCell('photos')}</div>
+                  </div>
+
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 border-t pt-3" style={{ borderColor: 'var(--border)' }}>
+                    {DEVICE_CARD_FIELDS.map((field) => (
+                      <div key={field} className={`min-w-0 ${field === 'notes' ? 'sm:col-span-2' : ''}`}>
+                        <dt className="text-[11px] font-bold mb-0.5" style={{ color: 'var(--text-light)' }}>
+                          {fieldNames[field]}
+                        </dt>
+                        <dd className="min-w-0 break-words text-sm">
+                          <span className={field === 'notes' ? 'whitespace-pre-wrap break-words' : ''}>
+                            {field === 'maintenanceContract'
+                              ? row.original[field] || 'لا يوجد'
+                              : row.original[field] || '-'}
+                          </span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+
+                  <div className="flex items-center justify-end border-t pt-2" style={{ borderColor: 'var(--border)' }}>
+                    {renderActionCell('actions')}
+                  </div>
+                </article>
+              );
+            })
+          )}
         </div>
 
         {/* Pagination */}
