@@ -1136,7 +1136,7 @@ export function ViewTab() {
               return (
                 <article
                   key={`card-${row.id}`}
-                  className="min-w-0 rounded-xl border p-3 sm:p-4 space-y-3"
+                  className="min-w-0 rounded-xl border p-3 space-y-2"
                   style={{
                     background: selectedSet.has(row.original.__absIndex)
                       ? 'rgba(var(--primary-rgb), 0.08)'
@@ -1146,7 +1146,7 @@ export function ViewTab() {
                       : 'var(--border)',
                   }}
                 >
-                  <div className="flex items-start gap-2 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
                     <div className="flex items-center gap-2 pt-1">
                       <input
                         type="checkbox"
@@ -1160,24 +1160,34 @@ export function ViewTab() {
                         {pageIndex * pageSize + rowIndex + 1}
                       </span>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-extrabold break-words">{row.original.deviceName || '-'}</div>
-                      <div className="mt-1">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${conditionClass}`}>
-                          {condition}
-                        </span>
-                      </div>
+                    <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
+                      <div className="font-extrabold text-sm break-words">{row.original.deviceName || '-'}</div>
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${conditionClass}`}>
+                        {condition}
+                      </span>
                     </div>
                     <div className="shrink-0">{renderActionCell('photos')}</div>
                   </div>
 
-                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 border-t pt-3" style={{ borderColor: 'var(--border)' }}>
+                  <dl
+                    className="grid grid-cols-2 xl:grid-cols-3 gap-x-3 gap-y-1.5 border-t pt-2"
+                    style={{ borderColor: 'var(--border)' }}
+                  >
                     {DEVICE_CARD_FIELDS.map((field) => (
-                      <div key={field} className={`min-w-0 ${field === 'notes' ? 'sm:col-span-2' : ''}`}>
-                        <dt className="text-[11px] font-bold mb-0.5" style={{ color: 'var(--text-light)' }}>
-                          {fieldNames[field]}
+                      <div
+                        key={field}
+                        className={`min-w-0 flex items-baseline gap-1 border-b border-dotted pb-1 ${
+                          field === 'notes' ? 'col-span-full' : ''
+                        }`}
+                        style={{ borderColor: 'var(--border)' }}
+                      >
+                        <dt
+                          className="shrink-0 whitespace-nowrap text-[10px] font-bold"
+                          style={{ color: 'var(--text-light)' }}
+                        >
+                          {fieldNames[field]}:
                         </dt>
-                        <dd className="min-w-0 break-words text-sm">
+                        <dd className="min-w-0 flex-1 break-words text-xs font-semibold leading-4" dir="auto">
                           <span className={field === 'notes' ? 'whitespace-pre-wrap break-words' : ''}>
                             {field === 'maintenanceContract'
                               ? row.original[field] || 'لا يوجد'
