@@ -15,7 +15,7 @@ import { LabelsTab } from './components/tabs/LabelsTab';
 import { MaintenanceTab } from './components/tabs/MaintenanceTab';
 import { SettingsTab } from './components/tabs/SettingsTab';
 import { StatsTab } from './components/tabs/StatsTab';
-import { ViewTab } from './components/tabs/ViewTab';
+import { ViewTab } from './components/tabs/ViewTab.tsx';
 import { subscribeAuthState, subscribeGlobalState } from './services/firebase';
 import { getIsSyncingLocal, useAppStore } from './store/useAppStore';
 import type { TabId } from './types';

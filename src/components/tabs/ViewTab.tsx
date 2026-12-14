@@ -47,6 +47,8 @@ interface IndexedDevice extends Device {
   __absIndex: number;
 }
 
+type DeviceDisplayMode = 'auto' | 'table' | 'cards';
+
 const columnHelper = legacyCreateColumnHelper<IndexedDevice>();
 const DEVICE_CARD_FIELDS: (keyof FieldNames)[] = [
   'department',
@@ -86,7 +88,7 @@ export function ViewTab() {
   const [filterCountry, setFilterCountry] = useState('');
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 });
-  const [displayMode, setDisplayMode] = useState<'auto' | 'table' | 'cards'>('auto');
+  const [displayMode, setDisplayMode] = useState<DeviceDisplayMode>('auto');
 
   const [quickEditMode, setQuickEditMode] = useState(false);
   const [activeCell, setActiveCell] = useState<{ absIndex: number; field: keyof Device } | null>(null);
@@ -670,6 +672,13 @@ export function ViewTab() {
           title="الأجهزة"
           text="هذه الصفحة تعرض كل الأجهزة المسجّلة. ابدأ بإضافة أول جهاز، ثم ارجع إلى هنا للبحث والتعديل."
         />
+        <DisplayModeSwitch
+          mode={displayMode}
+          onChange={(mode) => {
+            setDisplayMode(mode);
+            setActiveCell(null);
+          }}
+        />
         <div className="theme-card rounded-2xl empty-hero">
           <h2>لا توجد أجهزة بعد</h2>
           <p>ستحتاج اسم القسم، اسم الجهاز، وهل يعمل. باقي التفاصيل يمكن إضافتها لاحقاً.</p>
@@ -691,6 +700,13 @@ export function ViewTab() {
       <PageIntro
         title="الأجهزة"
         text="ابحث أو اختر فلترًا، ثم افتح الجهاز للتعديل من زر القلم."
+      />
+      <DisplayModeSwitch
+        mode={displayMode}
+        onChange={(mode) => {
+          setDisplayMode(mode);
+          setActiveCell(null);
+        }}
       />
       {/* Filters & Actions Card */}
       <div className="theme-card rounded-2xl p-4 space-y-3">
@@ -1002,36 +1018,6 @@ export function ViewTab() {
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <div
-              role="group"
-              aria-label="طريقة عرض قائمة الأجهزة"
-              className="inline-flex items-center rounded-xl border p-1 gap-1"
-              style={{ borderColor: 'var(--border)' }}
-            >
-              {([
-                ['auto', 'تلقائي'],
-                ['table', 'صفوف'],
-                ['cards', 'بطاقات'],
-              ] as const).map(([mode, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={displayMode === mode}
-                  onClick={() => {
-                    setDisplayMode(mode);
-                    setActiveCell(null);
-                  }}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
-                  style={
-                    displayMode === mode
-                      ? { background: 'var(--primary)', color: '#fff' }
-                      : { color: 'var(--text-light)' }
-                  }
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
             <button
               type="button"
               onClick={() => {
@@ -1309,6 +1295,47 @@ export function ViewTab() {
           onClose={() => setLightboxState(null)}
         />
       )}
+    </div>
+  );
+}
+
+function DisplayModeSwitch({
+  mode,
+  onChange,
+}: {
+  mode: DeviceDisplayMode;
+  onChange: (mode: DeviceDisplayMode) => void;
+}) {
+  return (
+    <div className="theme-card rounded-2xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+      <div>
+        <p className="text-sm font-extrabold">طريقة عرض قائمة الأجهزة</p>
+        <p className="text-xs mt-0.5" style={{ color: 'var(--text-light)' }}>
+          تلقائي يعرض البطاقات على الشاشات الأصغر
+        </p>
+      </div>
+      <div role="group" aria-label="طريقة عرض قائمة الأجهزة" className="inline-flex items-center rounded-xl border p-1 gap-1">
+        {([
+          ['auto', 'تلقائي'],
+          ['table', 'صفوف'],
+          ['cards', 'بطاقات'],
+        ] as const).map(([option, label]) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={mode === option}
+            onClick={() => onChange(option)}
+            className="px-3 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer"
+            style={
+              mode === option
+                ? { background: 'var(--primary)', color: '#fff' }
+                : { color: 'var(--text-light)' }
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
