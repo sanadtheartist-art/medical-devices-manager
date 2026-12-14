@@ -5,6 +5,7 @@ import {
   CopySimple,
   FloppyDisk,
   PencilSimple,
+  Wrench,
   X,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
@@ -114,6 +115,7 @@ function EditDeviceModalInner({
   const updateDevice = useAppStore((s) => s.updateDevice);
   const addDevice = useAppStore((s) => s.addDevice);
   const setEditingDeviceIndex = useAppStore((s) => s.setEditingDeviceIndex);
+  const setMaintenanceDeviceIndex = useAppStore((s) => s.setMaintenanceDeviceIndex);
   const [form, setForm] = useState<Device>(() => ({ ...initialDevice }));
 
   const isDirty = useMemo(() => !isDeviceEqual(form, initialDevice), [form, initialDevice]);
@@ -222,13 +224,32 @@ function EditDeviceModalInner({
               </>
             )}
           </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition cursor-pointer"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-2">
+            {!isDuplicate && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (isDirty && !window.confirm('لديك تعديلات غير محفوظة. هل تريد الانتقال لسجل الصيانة بدون حفظ التعديل الحالي؟')) {
+                    return;
+                  }
+                  onClose();
+                  setMaintenanceDeviceIndex(index);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-400 hover:bg-amber-500/25 transition cursor-pointer"
+                title="فتح سجل الصيانة والتقرير الفني لهذا الجهاز"
+              >
+                <Wrench size={14} weight="bold" />
+                <span>سجل الصيانة</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/10 transition cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         {/* Device Scroll / Navigation Strip */}

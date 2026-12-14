@@ -6,6 +6,7 @@ import { getUniqueFieldValues } from '../utils/suggestions';
 export function DeviceDatalists() {
   const devices = useAppStore((s) => s.devices);
   const snapshotDevices = useAppStore((s) => s.snapshotDevices);
+  const contractRecords = useAppStore((s) => s.contracts);
 
   const departments = useMemo(
     () => getUniqueFieldValues(devices, snapshotDevices, 'department'),
@@ -28,8 +29,12 @@ export function DeviceDatalists() {
     [devices, snapshotDevices]
   );
   const contracts = useMemo(
-    () => getUniqueFieldValues(devices, snapshotDevices, 'maintenanceContract', DEFAULT_CONTRACTS),
-    [devices, snapshotDevices]
+    () =>
+      getUniqueFieldValues(devices, snapshotDevices, 'maintenanceContract', [
+        ...DEFAULT_CONTRACTS,
+        ...(contractRecords || []).map((c) => c.companyName).filter(Boolean),
+      ]),
+    [devices, snapshotDevices, contractRecords]
   );
   const conditions = useMemo(
     () => getUniqueFieldValues(devices, snapshotDevices, 'condition', DEFAULT_CONDITIONS),

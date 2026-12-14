@@ -1,9 +1,16 @@
-import * as XLSX from 'xlsx';
-import type { Device, FieldNames, LabelSettings, PrintSettings } from '../types';
+﻿import * as XLSX from 'xlsx';
+import type {
+  Device,
+  FieldNames,
+  LabelSettings,
+  MaintenanceContractRecord,
+  PrintSettings,
+} from '../types';
 import {
   DEFAULT_LABEL_SETTINGS,
   adjustColor,
   escapeHtml,
+  getContractStatus,
   getLabelRatioLayout,
   isBadCondition,
   isGoodCondition,
@@ -297,6 +304,278 @@ export function exportToPDF(
       ${footerLogoHTML}${escapeHtml(ps.footerText || 'DESIGNED BY : MAHMOUD SANAD')} | إجمالي الأجهزة: ${data.length}
       ${ps.showPageNumbers ? ' | صفحة 1' : ''}
     </div>
+    <script>window.onload=()=>window.print()</script></body></html>`;
+
+  const win = window.open('', '_blank');
+  if (!win) return false;
+  win.document.write(html);
+  win.document.close();
+  return true;
+}
+
+export function printDeviceReport(
+  device: Device,
+  fn: FieldNames,
+  ps: PrintSettings,
+  facilityName: string,
+  options: { includePhotos?: boolean } = { includePhotos: true }
+): boolean {
+  const facility = ps.headerText || facilityName;
+  const pColor = ps.primaryColor || '#667eea';
+  const pColorDark = adjustColor(pColor, -30);
+  const now = new Date().toLocaleString('ar-EG');
+  const includePhotos = options.includePhotos !== false;
+  const logs = device.maintenanceLogs || [];
+  const devicePhotos = includePhotos ? device.photos || [] : [];
+
+  const headerLogoHTML = ps.headerLogo
+    ? `<img src="${ps.headerLogo}" style="max-height:48px;max-width:120px;object-fit:contain;margin-bottom:6px;border-radius:6px">`
+    : '';
+  const footerLogoHTML = ps.footerLogo
+    ? `<img src="${ps.footerLogo}" style="max-height:20px;max-width:40px;object-fit:contain;vertical-align:middle;margin:0 6px">`
+    : '';
+  const watermarkCSS =
+    ps.showWatermark && ps.watermark
+      ? `.watermark{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-35deg);opacity:${
+          (ps.watermarkOpacity || 12) / 100
+        };z-index:10;pointer-events:none}.watermark img{max-width:360px;max-height:360px}`
+      : '';
+
+  const logsRows = logs.length
+    ? logs
+        .map(
+          (l, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${escapeHtml(l.date || '-')}</td>
+          <td><strong>${escapeHtml(l.type || '-')}</strong></td>
+          <td>${escapeHtml(l.performedBy || '-')}</td>
+          <td>${escapeHtml(l.partsReplaced || '-')}</td>
+          <td>${escapeHtml(l.cost || '-')}</td>
+          <td>${escapeHtml(l.statusAfter || '-')}</td>
+          <td>${escapeHtml(l.nextDueDate || '-')}</td>
+          <td>
+            ${escapeHtml(l.notes || '-')}
+            ${
+              includePhotos && l.photos && l.photos.length
+                ? `<div class="mini-photos">${l.photos
+                    .map((url) => `<img src="${url}" alt="">`)
+                    .join('')}</div>`
+                : ''
+            }
+          </td>
+        </tr>`
+        )
+        .join('')
+    : `<tr><td colspan="9" style="text-align:center;padding:18px;color:#64748b">لا توجد سجلات صيانة مسجلة لهذا الجهاز حتى الآن</td></tr>`;
+
+  const photosBlock = devicePhotos.length
+    ? `<div class="section">
+        <h3>📷 صور الجهاز</h3>
+        <div class="photos-grid">${devicePhotos
+          .map((url) => `<img src="${url}" alt="">`)
+          .join('')}</div>
+      </div>`
+    : '';
+
+  const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head>
+    <meta charset="UTF-8"><title>تقرير صيانة جهاز - ${escapeHtml(device.deviceName)}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+      *{margin:0;padding:0;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      body{font-family:'Cairo',sans-serif;direction:rtl;padding:16px;color:#1e293b;background:#fff;font-size:11px}
+      .header{text-align:center;padding:14px;background:linear-gradient(135deg,${pColor},${pColorDark});color:#fff;border-radius:10px;margin-bottom:14px}
+      .header h1{font-size:18px;font-weight:900}
+      .header p{font-size:11px;opacity:.9;margin-top:3px}
+      .section{border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:14px;background:#fff}
+      .section h3{font-size:13px;font-weight:800;color:${pColor};margin-bottom:10px;border-bottom:1px solid #e2e8f0;padding-bottom:6px}
+      .specs-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+      .spec-item{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px}
+      .spec-k{font-size:10px;color:#64748b;font-weight:600}
+      .spec-v{font-size:12px;font-weight:800;color:#0f172a;margin-top:2px}
+      table{width:100%;border-collapse:collapse;font-size:10px}
+      th{background:${pColor};color:#fff;padding:7px 6px;text-align:right;font-weight:700}
+      td{padding:6px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+      .photos-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+      .photos-grid img{width:100%;height:110px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1}
+      .mini-photos{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+      .mini-photos img{width:46px;height:46px;object-fit:cover;border-radius:5px;border:1px solid #cbd5e1}
+      .footer{text-align:center;margin-top:14px;font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:8px}
+      ${watermarkCSS}
+      @media print{@page{size:${ps.pageSize || 'A4'};margin:1cm}body{padding:0}}
+    </style></head><body>
+    ${ps.showWatermark && ps.watermark ? `<div class="watermark"><img src="${ps.watermark}" alt=""></div>` : ''}
+    <div class="header">
+      ${headerLogoHTML}
+      <h1>${escapeHtml(facility)}</h1>
+      ${ps.headerSubtitle ? `<div>${escapeHtml(ps.headerSubtitle)}</div>` : ''}
+      <p>التقرير الفني وسجل الصيانة للجهاز | تاريخ التقرير: ${escapeHtml(now)}</p>
+    </div>
+
+    <div class="section">
+      <h3>🔬 بيانات الجهاز الأساسية</h3>
+      <div class="specs-grid">
+        <div class="spec-item"><div class="spec-k">${escapeHtml(fn.deviceName)}</div><div class="spec-v">${escapeHtml(device.deviceName || '-')}</div></div>
+        <div class="spec-item"><div class="spec-k">${escapeHtml(fn.department)}</div><div class="spec-v">${escapeHtml(device.department || '-')}</div></div>
+        <div class="spec-item"><div class="spec-k">${escapeHtml(fn.condition)}</div><div class="spec-v">${escapeHtml(device.condition || '-')}</div></div>
+        <div class="spec-item"><div class="spec-k">${escapeHtml(fn.brand)}</div><div class="spec-v">${escapeHtml(device.brand || '-')}</div></div>
+        <div class="spec-item"><div class="spec-k">${escapeHtml(fn.model)}</div><div class="spec-v">${escapeHtml(device.model || '-')}</div></div>
+        <div class="spec-item"><div class="spec-k">${escapeHtml(fn.serialNumber)}</div><div class="spec-v">${escapeHtml(device.serialNumber || '-')}</div></div>
+        <div class="spec-item"><div class="spec-k">${escapeHtml(fn.originCountry)}</div><div class="spec-v">${escapeHtml(device.originCountry || '-')}</div></div>
+        <div class="spec-item"><div class="spec-k">${escapeHtml(fn.supplyDate)}</div><div class="spec-v">${escapeHtml(device.supplyDate || '-')}</div></div>
+        <div class="spec-item"><div class="spec-k">${escapeHtml(fn.maintenanceContract)}</div><div class="spec-v">${escapeHtml(device.maintenanceContract || 'لا يوجد')}</div></div>
+      </div>
+      ${
+        device.notes && device.notes !== '-'
+          ? `<div style="margin-top:8px;font-size:11px"><strong>${escapeHtml(fn.notes)}:</strong> ${escapeHtml(device.notes)}</div>`
+          : ''
+      }
+    </div>
+
+    ${photosBlock}
+
+    <div class="section">
+      <h3>🔧 سجل عمليات الصيانة (${logs.length})</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>التاريخ</th><th>نوع الصيانة</th><th>الجهة / المهندس</th>
+            <th>قطع الغيار</th><th>التكلفة</th><th>الحالة بعد الصيانة</th><th>الصيانة القادمة</th><th>ملاحظات وتقارير</th>
+          </tr>
+        </thead>
+        <tbody>${logsRows}</tbody>
+      </table>
+    </div>
+
+    <div class="footer">
+      ${footerLogoHTML}${escapeHtml(ps.footerText || 'DESIGNED BY : MAHMOUD SANAD')}
+    </div>
+    <script>window.onload=()=>window.print()</script></body></html>`;
+
+  const win = window.open('', '_blank');
+  if (!win) return false;
+  win.document.write(html);
+  win.document.close();
+  return true;
+}
+
+export function printContractReport(
+  contract: MaintenanceContractRecord,
+  linkedDevices: Device[],
+  fn: FieldNames,
+  ps: PrintSettings,
+  facilityName: string
+): boolean {
+  const facility = ps.headerText || facilityName;
+  const pColor = ps.primaryColor || '#667eea';
+  const pColorDark = adjustColor(pColor, -30);
+  const now = new Date().toLocaleString('ar-EG');
+  const status = getContractStatus(contract.startDate, contract.endDate);
+
+  const headerLogoHTML = ps.headerLogo
+    ? `<img src="${ps.headerLogo}" style="max-height:48px;max-width:120px;object-fit:contain;margin-bottom:6px;border-radius:6px">`
+    : '';
+
+  const devicesRows = linkedDevices.length
+    ? linkedDevices
+        .map(
+          (d, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${escapeHtml(d.department)}</td>
+          <td><strong>${escapeHtml(d.deviceName)}</strong></td>
+          <td>${escapeHtml(d.brand || '-')}</td>
+          <td>${escapeHtml(d.model || '-')}</td>
+          <td>${escapeHtml(d.serialNumber || '-')}</td>
+          <td>${escapeHtml(d.condition || '-')}</td>
+        </tr>`
+        )
+        .join('')
+    : `<tr><td colspan="7" style="text-align:center;padding:14px;color:#64748b">لا توجد أجهزة مرتبطة بهذا العقد</td></tr>`;
+
+  const visitsRows = (contract.visits || []).length
+    ? contract.visits
+        .map(
+          (v, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${escapeHtml(v.date || '-')}</td>
+          <td><strong>${escapeHtml(v.visitType || '-')}</strong></td>
+          <td>${escapeHtml(v.engineerName || '-')}</td>
+          <td>
+            ${escapeHtml(v.summary || '-')}
+            ${
+              v.photos && v.photos.length
+                ? `<div class="mini-photos">${v.photos.map((u) => `<img src="${u}" alt="">`).join('')}</div>`
+                : ''
+            }
+          </td>
+        </tr>`
+        )
+        .join('')
+    : `<tr><td colspan="5" style="text-align:center;padding:14px;color:#64748b">لا توجد زيارات مسجلة</td></tr>`;
+
+  const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head>
+    <meta charset="UTF-8"><title>تقرير عقد صيانة - ${escapeHtml(contract.companyName)}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+      *{margin:0;padding:0;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      body{font-family:'Cairo',sans-serif;direction:rtl;padding:16px;color:#1e293b;background:#fff;font-size:11px}
+      .header{text-align:center;padding:14px;background:linear-gradient(135deg,${pColor},${pColorDark});color:#fff;border-radius:10px;margin-bottom:14px}
+      .header h1{font-size:18px;font-weight:900}
+      .section{border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:14px}
+      .section h3{font-size:13px;font-weight:800;color:${pColor};margin-bottom:10px;border-bottom:1px solid #e2e8f0;padding-bottom:6px}
+      .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+      .box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px}
+      .k{font-size:10px;color:#64748b}
+      .v{font-size:12px;font-weight:800;color:#0f172a;margin-top:2px}
+      table{width:100%;border-collapse:collapse;font-size:10px}
+      th{background:${pColor};color:#fff;padding:7px 6px;text-align:right}
+      td{padding:6px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+      .mini-photos{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+      .mini-photos img{width:48px;height:48px;object-fit:cover;border-radius:5px;border:1px solid #cbd5e1}
+      .footer{text-align:center;margin-top:14px;font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:8px}
+      @media print{@page{size:${ps.pageSize || 'A4'};margin:1cm}body{padding:0}}
+    </style></head><body>
+    <div class="header">
+      ${headerLogoHTML}
+      <h1>${escapeHtml(facility)}</h1>
+      <p>تقرير عقد الصيانة: ${escapeHtml(contract.companyName)} | ${escapeHtml(now)}</p>
+    </div>
+
+    <div class="section">
+      <h3>🏢 بيانات الشركة والعقد</h3>
+      <div class="grid">
+        <div class="box"><div class="k">الشركة</div><div class="v">${escapeHtml(contract.companyName)}</div></div>
+        <div class="box"><div class="k">مسمى / رقم العقد</div><div class="v">${escapeHtml(contract.contractTitle || '-')}</div></div>
+        <div class="box"><div class="k">الحالة</div><div class="v">${escapeHtml(status.label)}</div></div>
+        <div class="box"><div class="k">نوع العقد</div><div class="v">${escapeHtml(contract.contractType || '-')}</div></div>
+        <div class="box"><div class="k">تاريخ البداية</div><div class="v">${escapeHtml(contract.startDate || '-')}</div></div>
+        <div class="box"><div class="k">تاريخ الانتهاء</div><div class="v">${escapeHtml(contract.endDate || '-')}</div></div>
+        <div class="box"><div class="k">المسؤول / المهندس</div><div class="v">${escapeHtml(contract.contactPerson || '-')}</div></div>
+        <div class="box"><div class="k">الهاتف</div><div class="v">${escapeHtml(contract.phone || '-')}</div></div>
+        <div class="box"><div class="k">الزيارات (المنفذة / المخططة)</div><div class="v">${(contract.visits || []).length} / ${contract.plannedVisits || 0}</div></div>
+      </div>
+      ${contract.notes ? `<div style="margin-top:8px"><strong>ملاحظات:</strong> ${escapeHtml(contract.notes)}</div>` : ''}
+    </div>
+
+    <div class="section">
+      <h3>🔬 الأجهزة المشمولة بالعقد (${linkedDevices.length})</h3>
+      <table>
+        <thead><tr><th>#</th><th>${escapeHtml(fn.department)}</th><th>${escapeHtml(fn.deviceName)}</th><th>${escapeHtml(fn.brand)}</th><th>${escapeHtml(fn.model)}</th><th>${escapeHtml(fn.serialNumber)}</th><th>${escapeHtml(fn.condition)}</th></tr></thead>
+        <tbody>${devicesRows}</tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h3>📅 سجل الزيارات (${(contract.visits || []).length})</h3>
+      <table>
+        <thead><tr><th>#</th><th>التاريخ</th><th>نوع الزيارة</th><th>المهندس</th><th>التفاصيل والصور</th></tr></thead>
+        <tbody>${visitsRows}</tbody>
+      </table>
+    </div>
+
+    <div class="footer">${escapeHtml(ps.footerText || 'DESIGNED BY : MAHMOUD SANAD')}</div>
     <script>window.onload=()=>window.print()</script></body></html>`;
 
   const win = window.open('', '_blank');

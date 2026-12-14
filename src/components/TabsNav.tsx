@@ -2,11 +2,13 @@ import {
   ChartBar,
   ClockCounterClockwise,
   Export,
+  FileText,
   Gear,
   ListDashes,
   Plus,
   PlusCircle,
   Tag,
+  Wrench,
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import { useAppStore } from '../store/useAppStore';
@@ -15,6 +17,8 @@ import type { TabId } from '../types';
 const TABS: { id: TabId; label: string; mobileLabel: string; icon: ReactNode }[] = [
   { id: 'input', label: 'إدخال بيانات', mobileLabel: 'إدخال', icon: <PlusCircle size={18} weight="duotone" /> },
   { id: 'view', label: 'عرض الأجهزة', mobileLabel: 'الأجهزة', icon: <ListDashes size={18} weight="duotone" /> },
+  { id: 'contracts', label: 'عقود الصيانة', mobileLabel: 'العقود', icon: <FileText size={18} weight="duotone" /> },
+  { id: 'maintenance', label: 'الصيانة والتقارير', mobileLabel: 'الصيانة', icon: <Wrench size={18} weight="duotone" /> },
   { id: 'stats', label: 'إحصائيات', mobileLabel: 'إحصائيات', icon: <ChartBar size={18} weight="duotone" /> },
   { id: 'export', label: 'تصدير متقدم', mobileLabel: 'تصدير', icon: <Export size={18} weight="duotone" /> },
   { id: 'labels', label: 'ملصقات', mobileLabel: 'ملصقات', icon: <Tag size={18} weight="duotone" /> },

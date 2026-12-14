@@ -149,10 +149,12 @@ function parseSnapshotDoc(id: string, raw: Record<string, unknown>): CloudSnapsh
     data: {
       devices,
       history: parsedData.history || [],
+      contracts: Array.isArray(parsedData.contracts) ? parsedData.contracts : [],
       facilityName: parsedData.facilityName || '',
       logoUrl: parsedData.logoUrl || '',
       fieldNames: parsedData.fieldNames as PersistedPayload['fieldNames'],
       printSettings: parsedData.printSettings as PersistedPayload['printSettings'],
+      labelSettings: parsedData.labelSettings as PersistedPayload['labelSettings'],
     },
   };
 }

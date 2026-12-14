@@ -3,6 +3,7 @@ import type {
   Device,
   FieldNames,
   LabelSettings,
+  MaintenanceLogEntry,
   PrintSettings,
   ThemeName,
 } from '../types';
@@ -248,9 +249,84 @@ export function getLabelRatioLayout(ls: LabelSettings): LabelRatioLayout {
   };
 }
 
+export const DEFAULT_MAINTENANCE_TYPES = [
+  'صيانة وقائية',
+  'صيانة تصحيحية / إصلاح',
+  'معايرة',
+  'فحص دوري',
+  'تغيير قطع غيار',
+  'تركيب وتشغيل',
+];
+
+export const DEFAULT_CONTRACT_TYPES = [
+  'شامل قطع الغيار',
+  'وقائية فقط',
+  'استدعاء عند العطل',
+  'ضمان الوكيل',
+];
+
+export function generateUid(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function getContractStatus(
+  startDate: string,
+  endDate: string
+): {
+  status: 'active' | 'expiring' | 'expired' | 'upcoming' | 'unknown';
+  label: string;
+  daysLeft: number | null;
+} {
+  if (!endDate) return { status: 'unknown', label: 'غير محدد', daysLeft: null };
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const end = new Date(endDate);
+  if (Number.isNaN(end.getTime())) return { status: 'unknown', label: 'تاريخ غير صالح', daysLeft: null };
+  end.setHours(0, 0, 0, 0);
+
+  if (startDate) {
+    const start = new Date(startDate);
+    start.setHours(0, 0, 0, 0);
+    if (!Number.isNaN(start.getTime()) && start > today) {
+      const daysUntilStart = Math.ceil((start.getTime() - today.getTime()) / 86400000);
+      return { status: 'upcoming', label: `يبدأ خلال ${daysUntilStart} يوم`, daysLeft: null };
+    }
+  }
+
+  const daysLeft = Math.ceil((end.getTime() - today.getTime()) / 86400000);
+  if (daysLeft < 0) return { status: 'expired', label: `منتهي منذ ${Math.abs(daysLeft)} يوم`, daysLeft };
+  if (daysLeft <= 30) return { status: 'expiring', label: `ينتهي خلال ${daysLeft} يوم`, daysLeft };
+  return { status: 'active', label: `ساري (${daysLeft} يوم)`, daysLeft };
+}
+
 export function normalizeDevice(d: Partial<Device>): Device {
   const photos = Array.isArray(d.photos)
     ? d.photos.map((p) => (p || '').toString().trim()).filter(Boolean)
+    : [];
+  const maintenanceLogs: MaintenanceLogEntry[] = Array.isArray(d.maintenanceLogs)
+    ? d.maintenanceLogs
+        .filter((l) => l && typeof l === 'object')
+        .map((l) => {
+          const entry: MaintenanceLogEntry = {
+            id: (l.id || generateUid()).toString(),
+            date: (l.date || '').toString().trim(),
+            type: (l.type || 'صيانة').toString().trim(),
+            performedBy: (l.performedBy || '').toString().trim(),
+            statusAfter: (l.statusAfter || '').toString().trim(),
+            notes: (l.notes || '').toString().trim(),
+          };
+          const parts = (l.partsReplaced || '').toString().trim();
+          const cost = (l.cost || '').toString().trim();
+          const nextDue = (l.nextDueDate || '').toString().trim();
+          const lPhotos = Array.isArray(l.photos)
+            ? l.photos.map((p) => (p || '').toString().trim()).filter(Boolean)
+            : [];
+          if (parts) entry.partsReplaced = parts;
+          if (cost) entry.cost = cost;
+          if (nextDue) entry.nextDueDate = nextDue;
+          if (lPhotos.length > 0) entry.photos = lPhotos;
+          return entry;
+        })
     : [];
   const base: Device = {
     department: (d.department || '').toString().trim(),
@@ -265,6 +341,7 @@ export function normalizeDevice(d: Partial<Device>): Device {
     notes: (d.notes || '-').toString().trim() || '-',
   };
   if (photos.length > 0) base.photos = photos;
+  if (maintenanceLogs.length > 0) base.maintenanceLogs = maintenanceLogs;
   return base;
 }
 

@@ -20,10 +20,12 @@ import type { CloudSnapshot } from '../../types';
 export function HistoryTab() {
   const history = useAppStore((s) => s.history);
   const devices = useAppStore((s) => s.devices);
+  const contracts = useAppStore((s) => s.contracts);
   const facilityName = useAppStore((s) => s.facilityName);
   const logoUrl = useAppStore((s) => s.logoUrl);
   const fieldNames = useAppStore((s) => s.fieldNames);
   const printSettings = useAppStore((s) => s.printSettings);
+  const labelSettings = useAppStore((s) => s.labelSettings);
   const isAuthenticated = useAppStore((s) => s.isAuthenticated);
   const syncStatusText = useAppStore((s) => s.syncStatusText);
   const syncStatusType = useAppStore((s) => s.syncStatusType);
@@ -70,10 +72,12 @@ export function HistoryTab() {
       await createCloudSnapshot(snapshotName, {
         devices,
         history,
+        contracts,
         facilityName,
         logoUrl,
         fieldNames,
         printSettings,
+        labelSettings,
       });
       setSnapshotName('');
       toast.success('تم حفظ اللقطة بنجاح');

@@ -7,10 +7,13 @@ import {
 import type {
   CloudSnapshot,
   CloudinarySettings,
+  ContractVisit,
   Device,
   FieldNames,
   HistoryEntry,
   LabelSettings,
+  MaintenanceContractRecord,
+  MaintenanceLogEntry,
   PersistedPayload,
   PrintSettings,
   SyncStatusType,
@@ -23,6 +26,7 @@ import {
   DEFAULT_LABEL_SETTINGS,
   DEFAULT_PRINT_SETTINGS,
   THEMES,
+  generateUid,
   normalizeDevice,
   sortDevicesList,
 } from '../utils/devices';
@@ -121,6 +125,7 @@ function loadInitialPayload(): PersistedPayload {
         printSettings: { ...DEFAULT_PRINT_SETTINGS, ...(data.printSettings || {}) },
         cloudinarySettings: resolveCloudinarySettings(data.cloudinarySettings),
         labelSettings: resolveLabelSettings(data.labelSettings),
+        contracts: Array.isArray(data.contracts) ? data.contracts : [],
       };
     }
   } catch (e) {
@@ -135,6 +140,7 @@ function loadInitialPayload(): PersistedPayload {
     printSettings: { ...DEFAULT_PRINT_SETTINGS },
     cloudinarySettings: { ...DEFAULT_CLOUDINARY_SETTINGS },
     labelSettings: { ...DEFAULT_LABEL_SETTINGS },
+    contracts: [],
   };
 }
 
@@ -156,6 +162,7 @@ interface AppStoreState extends PersistedPayload {
   editingDeviceIndex: number | null;
   editingDeviceRefs: Device[] | null;
   duplicateSourceIndex: number | null;
+  maintenanceDeviceIndex: number | null;
   undoStack: UndoEntry[];
   userEmail: string | null;
   isAuthenticated: boolean;
@@ -175,6 +182,7 @@ interface AppStoreState extends PersistedPayload {
   setIncludePhotoLinksInExcel: (val: boolean) => void;
   setEditingDeviceIndex: (idx: number | null, refs?: Device[] | null) => void;
   setDuplicateSourceIndex: (idx: number | null) => void;
+  setMaintenanceDeviceIndex: (idx: number | null) => void;
   setAuthState: (userEmail: string | null, authChecking?: boolean) => void;
   setLocalMode: (enabled: boolean) => void;
   setSyncStatus: (text: string, type: SyncStatusType) => void;
@@ -197,6 +205,20 @@ interface AppStoreState extends PersistedPayload {
   updateCloudinarySettings: (patch: Partial<CloudinarySettings>) => void;
   updateLabelSettings: (patch: Partial<LabelSettings>) => void;
   resetLabelSettings: () => void;
+
+  addMaintenanceLog: (
+    deviceIndex: number,
+    log: Omit<MaintenanceLogEntry, 'id'>,
+    updateCondition?: boolean
+  ) => void;
+  deleteMaintenanceLog: (deviceIndex: number, logId: string) => void;
+
+  addContract: (contract: Omit<MaintenanceContractRecord, 'id' | 'visits'>) => string;
+  updateContract: (id: string, patch: Partial<MaintenanceContractRecord>) => void;
+  deleteContract: (id: string) => void;
+  addContractVisit: (contractId: string, visit: Omit<ContractVisit, 'id'>) => void;
+  deleteContractVisit: (contractId: string, visitId: string) => void;
+  assignDevicesToContract: (companyName: string, selectedIndices: number[]) => void;
 
   applyRemotePayload: (data: Partial<PersistedPayload>) => void;
   restoreFullPayload: (payload: PersistedPayload) => Promise<boolean>;
@@ -238,6 +260,7 @@ function buildPayload(s: AppStoreState, overrides: Partial<PersistedPayload> = {
     printSettings: overrides.printSettings ?? s.printSettings,
     cloudinarySettings: overrides.cloudinarySettings ?? s.cloudinarySettings,
     labelSettings: overrides.labelSettings ?? s.labelSettings,
+    contracts: overrides.contracts ?? s.contracts ?? [],
   };
 }
 
@@ -257,6 +280,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   editingDeviceIndex: null,
   editingDeviceRefs: null,
   duplicateSourceIndex: null,
+  maintenanceDeviceIndex: null,
   undoStack: [],
   userEmail: null,
   isAuthenticated: false,
@@ -292,6 +316,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         idx === null ? null : refs !== undefined ? refs : s.editingDeviceRefs,
     })),
   setDuplicateSourceIndex: (idx) => set({ duplicateSourceIndex: idx }),
+  setMaintenanceDeviceIndex: (idx) => set({ maintenanceDeviceIndex: idx }),
 
   setAuthState: (userEmail, authChecking = false) =>
     set((state) => ({
@@ -577,6 +602,208 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     void get().syncNowToFirebase();
   },
 
+  addMaintenanceLog: (deviceIndex, log, updateCondition = true) => {
+    set((s) => {
+      const device = s.devices[deviceIndex];
+      if (!device) return s;
+
+      const cleanEntry: MaintenanceLogEntry = {
+        id: generateUid(),
+        date: log.date.trim(),
+        type: log.type.trim() || 'صيانة',
+        performedBy: log.performedBy.trim(),
+        statusAfter: log.statusAfter.trim() || device.condition,
+        notes: log.notes.trim(),
+      };
+      if (log.partsReplaced?.trim()) cleanEntry.partsReplaced = log.partsReplaced.trim();
+      if (log.cost?.trim()) cleanEntry.cost = log.cost.trim();
+      if (log.nextDueDate?.trim()) cleanEntry.nextDueDate = log.nextDueDate.trim();
+      const photos = (log.photos || []).map((p) => p.trim()).filter(Boolean);
+      if (photos.length > 0) cleanEntry.photos = photos;
+
+      const existingLogs = device.maintenanceLogs || [];
+      const updatedLogs = [cleanEntry, ...existingLogs].sort((a, b) =>
+        (b.date || '').localeCompare(a.date || '')
+      );
+      const updatedDevice = normalizeDevice({
+        ...device,
+        condition: updateCondition && cleanEntry.statusAfter ? cleanEntry.statusAfter : device.condition,
+        maintenanceLogs: updatedLogs,
+      });
+      const devices = [...s.devices];
+      devices[deviceIndex] = updatedDevice;
+
+      const histEntry = makeHistoryEntry('edit', {
+        deviceName: `${device.deviceName} (${cleanEntry.type})`,
+        department: device.department,
+      });
+      const history = [histEntry, ...s.history].slice(0, 200);
+      const next = buildPayload(s, { devices, history });
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  deleteMaintenanceLog: (deviceIndex, logId) => {
+    set((s) => {
+      const device = s.devices[deviceIndex];
+      if (!device) return s;
+      const updatedLogs = (device.maintenanceLogs || []).filter((l) => l.id !== logId);
+      const devices = [...s.devices];
+      devices[deviceIndex] = normalizeDevice({ ...device, maintenanceLogs: updatedLogs });
+      const next = buildPayload(s, { devices });
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  addContract: (contract) => {
+    const id = generateUid();
+    const record: MaintenanceContractRecord = {
+      id,
+      companyName: contract.companyName.trim(),
+      contractTitle: contract.contractTitle.trim(),
+      contractType: contract.contractType.trim() || 'وقائية فقط',
+      contactPerson: contract.contactPerson.trim(),
+      phone: contract.phone.trim(),
+      startDate: contract.startDate.trim(),
+      endDate: contract.endDate.trim(),
+      plannedVisits: Number(contract.plannedVisits) || 0,
+      notes: contract.notes.trim(),
+      visits: [],
+    };
+    if (contract.cost?.trim()) record.cost = contract.cost.trim();
+    const photos = (contract.photos || []).map((p) => p.trim()).filter(Boolean);
+    if (photos.length > 0) record.photos = photos;
+
+    set((s) => {
+      const contracts = [record, ...(s.contracts || [])];
+      const histEntry = makeHistoryEntry('add', {
+        deviceName: `عقد صيانة: ${record.companyName}`,
+        department: record.contractTitle || 'عقود الصيانة',
+      });
+      const history = [histEntry, ...s.history].slice(0, 200);
+      const next = buildPayload(s, { contracts, history });
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+    return id;
+  },
+
+  updateContract: (id, patch) => {
+    set((s) => {
+      const contracts = (s.contracts || []).map((c) => {
+        if (c.id !== id) return c;
+        const updated: MaintenanceContractRecord = {
+          ...c,
+          ...patch,
+          companyName: (patch.companyName ?? c.companyName).trim(),
+          contractTitle: (patch.contractTitle ?? c.contractTitle).trim(),
+          contractType: (patch.contractType ?? c.contractType).trim(),
+          contactPerson: (patch.contactPerson ?? c.contactPerson).trim(),
+          phone: (patch.phone ?? c.phone).trim(),
+          notes: (patch.notes ?? c.notes).trim(),
+        };
+        if (updated.photos && updated.photos.length === 0) delete updated.photos;
+        if (!updated.cost?.trim()) delete updated.cost;
+        return updated;
+      });
+      const next = buildPayload(s, { contracts });
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  deleteContract: (id) => {
+    set((s) => {
+      const target = (s.contracts || []).find((c) => c.id === id);
+      const contracts = (s.contracts || []).filter((c) => c.id !== id);
+      const histEntry = target
+        ? makeHistoryEntry('delete', {
+            deviceName: `عقد صيانة: ${target.companyName}`,
+            department: 'عقود الصيانة',
+          })
+        : null;
+      const history = histEntry ? [histEntry, ...s.history].slice(0, 200) : s.history;
+      const next = buildPayload(s, { contracts, history });
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  addContractVisit: (contractId, visit) => {
+    const cleanVisit: ContractVisit = {
+      id: generateUid(),
+      date: visit.date.trim(),
+      visitType: visit.visitType.trim() || 'زيارة وقائية',
+      engineerName: visit.engineerName.trim(),
+      summary: visit.summary.trim(),
+    };
+    const photos = (visit.photos || []).map((p) => p.trim()).filter(Boolean);
+    if (photos.length > 0) cleanVisit.photos = photos;
+
+    set((s) => {
+      const contracts = (s.contracts || []).map((c) => {
+        if (c.id !== contractId) return c;
+        const visits = [cleanVisit, ...(c.visits || [])].sort((a, b) =>
+          (b.date || '').localeCompare(a.date || '')
+        );
+        return { ...c, visits };
+      });
+      const next = buildPayload(s, { contracts });
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  deleteContractVisit: (contractId, visitId) => {
+    set((s) => {
+      const contracts = (s.contracts || []).map((c) =>
+        c.id === contractId
+          ? { ...c, visits: (c.visits || []).filter((v) => v.id !== visitId) }
+          : c
+      );
+      const next = buildPayload(s, { contracts });
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  assignDevicesToContract: (companyName, selectedIndices) => {
+    const cleanName = companyName.trim();
+    if (!cleanName) return;
+    const selectedSet = new Set(selectedIndices);
+    set((s) => {
+      const devices = s.devices.map((d, idx) => {
+        if (selectedSet.has(idx)) {
+          return d.maintenanceContract === cleanName
+            ? d
+            : normalizeDevice({ ...d, maintenanceContract: cleanName });
+        }
+        if (d.maintenanceContract === cleanName) {
+          return normalizeDevice({ ...d, maintenanceContract: 'لا يوجد' });
+        }
+        return d;
+      });
+      const histEntry = makeHistoryEntry('edit', {
+        deviceName: `ربط ${selectedSet.size} جهاز بعقد ${cleanName}`,
+        department: 'عقود الصيانة',
+      });
+      const history = [histEntry, ...s.history].slice(0, 200);
+      const next = buildPayload(s, { devices, history });
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
   applyRemotePayload: (data) => {
     set((s) => {
       const next: PersistedPayload = {
@@ -594,6 +821,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         labelSettings: data.labelSettings
           ? resolveLabelSettings(data.labelSettings)
           : s.labelSettings,
+        contracts: Array.isArray(data.contracts) ? data.contracts : s.contracts,
       };
       persistLocal(next);
       return next;
@@ -612,6 +840,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         payload.cloudinarySettings || get().cloudinarySettings
       ),
       labelSettings: resolveLabelSettings(payload.labelSettings || get().labelSettings),
+      contracts: Array.isArray(payload.contracts) ? payload.contracts : get().contracts || [],
     };
     persistLocal(normalized);
     set(normalized);
@@ -634,6 +863,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         printSettings: state.printSettings,
         cloudinarySettings: state.cloudinarySettings,
         labelSettings: state.labelSettings,
+        contracts: state.contracts || [],
       });
       set({ syncStatusText: 'تمت المزامنة', syncStatusType: 'active' });
       return true;

@@ -1,8 +1,55 @@
 export type ThemeName = 'light' | 'dark-blue' | 'dark-emerald' | 'dark-ruby' | 'dark-gold';
 
-export type TabId = 'input' | 'view' | 'stats' | 'export' | 'labels' | 'history' | 'settings';
+export type TabId =
+  | 'input'
+  | 'view'
+  | 'contracts'
+  | 'maintenance'
+  | 'stats'
+  | 'export'
+  | 'labels'
+  | 'history'
+  | 'settings';
 
 export type SyncStatusType = 'active' | 'warning' | 'error';
+
+export interface MaintenanceLogEntry {
+  id: string;
+  date: string;
+  type: string;
+  performedBy: string;
+  partsReplaced?: string;
+  cost?: string;
+  statusAfter: string;
+  nextDueDate?: string;
+  notes: string;
+  photos?: string[];
+}
+
+export interface ContractVisit {
+  id: string;
+  date: string;
+  visitType: string;
+  engineerName: string;
+  summary: string;
+  photos?: string[];
+}
+
+export interface MaintenanceContractRecord {
+  id: string;
+  companyName: string;
+  contractTitle: string;
+  contractType: string;
+  contactPerson: string;
+  phone: string;
+  startDate: string;
+  endDate: string;
+  plannedVisits: number;
+  cost?: string;
+  notes: string;
+  photos?: string[];
+  visits: ContractVisit[];
+}
 
 export interface Device {
   id?: string;
@@ -17,6 +64,7 @@ export interface Device {
   condition: string;
   notes: string;
   photos?: string[];
+  maintenanceLogs?: MaintenanceLogEntry[];
 }
 
 export interface CloudinarySettings {
@@ -124,6 +172,7 @@ export interface PersistedPayload {
   printSettings: PrintSettings;
   cloudinarySettings?: CloudinarySettings;
   labelSettings?: LabelSettings;
+  contracts?: MaintenanceContractRecord[];
 }
 
 export interface CloudSnapshot {

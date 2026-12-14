@@ -2,13 +2,16 @@ import { useEffect, useRef } from 'react';
 import { Toaster } from 'sonner';
 import { AuthGate } from './components/AuthGate';
 import { DeviceDatalists } from './components/DeviceDatalists';
+import { DeviceMaintenanceModal } from './components/DeviceMaintenanceModal';
 import { EditDeviceModal } from './components/EditDeviceModal';
 import { Header } from './components/Header';
 import { MobileBottomNav, TabsNav } from './components/TabsNav';
+import { ContractsTab } from './components/tabs/ContractsTab';
 import { ExportTab } from './components/tabs/ExportTab';
 import { HistoryTab } from './components/tabs/HistoryTab';
 import { InputTab } from './components/tabs/InputTab';
 import { LabelsTab } from './components/tabs/LabelsTab';
+import { MaintenanceTab } from './components/tabs/MaintenanceTab';
 import { SettingsTab } from './components/tabs/SettingsTab';
 import { StatsTab } from './components/tabs/StatsTab';
 import { ViewTab } from './components/tabs/ViewTab';
@@ -16,7 +19,7 @@ import { subscribeAuthState, subscribeGlobalState } from './services/firebase';
 import { getIsSyncingLocal, useAppStore } from './store/useAppStore';
 import type { TabId } from './types';
 
-const TAB_ORDER: TabId[] = ['input', 'view', 'stats', 'export', 'labels', 'history', 'settings'];
+const TAB_ORDER: TabId[] = ['input', 'view', 'contracts', 'maintenance', 'stats', 'export', 'labels', 'history', 'settings'];
 
 export function App() {
   const activeTab = useAppStore((s) => s.activeTab);
@@ -127,6 +130,8 @@ export function App() {
       <main className="max-w-7xl mx-auto px-3 sm:px-5 py-5">
         {activeTab === 'input' && <InputTab />}
         {activeTab === 'view' && <ViewTab />}
+        {activeTab === 'contracts' && <ContractsTab />}
+        {activeTab === 'maintenance' && <MaintenanceTab />}
         {activeTab === 'stats' && <StatsTab />}
         {activeTab === 'export' && <ExportTab />}
         {activeTab === 'labels' && <LabelsTab />}
@@ -135,6 +140,7 @@ export function App() {
       </main>
 
       <EditDeviceModal />
+      <DeviceMaintenanceModal />
       <MobileBottomNav />
     </div>
   );

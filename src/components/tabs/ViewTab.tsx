@@ -16,6 +16,7 @@ import {
   MagnifyingGlass,
   PencilSimple,
   Trash,
+  Wrench,
   X,
 } from '@phosphor-icons/react';
 import { flexRender, type SortingState } from '@tanstack/react-table';
@@ -57,6 +58,7 @@ export function ViewTab() {
   const setIncludePhotoLinksInExcel = useAppStore((s) => s.setIncludePhotoLinksInExcel);
   const setEditingDeviceIndex = useAppStore((s) => s.setEditingDeviceIndex);
   const setDuplicateSourceIndex = useAppStore((s) => s.setDuplicateSourceIndex);
+  const setMaintenanceDeviceIndex = useAppStore((s) => s.setMaintenanceDeviceIndex);
   const patchDeviceField = useAppStore((s) => s.patchDeviceField);
   const bulkDeleteDevices = useAppStore((s) => s.bulkDeleteDevices);
   const deleteDevice = useAppStore((s) => s.deleteDevice);
@@ -482,6 +484,7 @@ export function ViewTab() {
         header: 'إجراءات',
         cell: (info) => {
           const absIdx = info.row.original.__absIndex;
+          const maintCount = (info.row.original.maintenanceLogs || []).length;
           return (
             <div className="flex items-center gap-1">
               <button
@@ -497,6 +500,19 @@ export function ViewTab() {
                 className="p-1.5 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 transition cursor-pointer"
               >
                 <PencilSimple size={15} weight="bold" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMaintenanceDeviceIndex(absIdx)}
+                title="سجل الصيانة والتقرير"
+                className="relative p-1.5 rounded-lg bg-amber-500/15 text-amber-400 hover:bg-amber-500/25 transition cursor-pointer"
+              >
+                <Wrench size={15} weight="bold" />
+                {maintCount > 0 && (
+                  <span className="absolute -top-1 -left-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-amber-500 text-black text-[9px] font-extrabold flex items-center justify-center leading-none">
+                    {maintCount}
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -548,6 +564,7 @@ export function ViewTab() {
       cancelInlineEdit,
       setEditingDeviceIndex,
       setDuplicateSourceIndex,
+      setMaintenanceDeviceIndex,
       deleteDevice,
       undoLastDeviceChange,
     ]
