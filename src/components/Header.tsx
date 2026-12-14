@@ -37,10 +37,17 @@ export function Header() {
 
   return (
     <header
-      className="no-print shadow-lg border-b border-white/10"
+      className="no-print relative overflow-hidden shadow-lg border-b border-white/10"
       style={{ background: 'var(--header-gradient)' }}
     >
-      <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+      <div
+        className="absolute inset-0 pointer-events-none opacity-30"
+        style={{
+          background:
+            'radial-gradient(circle at 82% -20%, rgba(255,255,255,.35), transparent 22rem)',
+        }}
+      />
+      <div className="relative max-w-7xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3 flex-wrap">
         {/* Logo & Title */}
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-11 h-11 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20 flex items-center justify-center text-2xl shrink-0 overflow-hidden shadow-inner">

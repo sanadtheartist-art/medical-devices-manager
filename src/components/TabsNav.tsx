@@ -32,7 +32,7 @@ export function TabsNav() {
 
   return (
     <nav
-      className="no-print hidden md:block border-b backdrop-blur-md"
+      className="no-print hidden md:block border-b backdrop-blur-xl"
       style={{
         background: 'var(--glass-bg)',
         borderColor: 'var(--border)',
@@ -46,7 +46,7 @@ export function TabsNav() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
               style={
                 active
                   ? {
@@ -108,6 +108,7 @@ export function MobileBottomNav() {
               className="flex flex-col items-center gap-0.5 min-w-[54px] shrink-0 px-2 py-1 rounded-xl text-[10px] font-bold transition cursor-pointer"
               style={{
                 color: active ? 'var(--primary)' : 'var(--text-light)',
+                background: active ? 'rgba(var(--primary-rgb), 0.12)' : 'transparent',
               }}
             >
               {tab.icon}

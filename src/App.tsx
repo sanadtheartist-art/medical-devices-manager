@@ -127,7 +127,7 @@ export function App() {
         <TabsNav />
       </div>
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-5 py-5">
+      <main className="max-w-7xl mx-auto px-3 sm:px-5 py-6 sm:py-7">
         {activeTab === 'input' && <InputTab />}
         {activeTab === 'view' && <ViewTab />}
         {activeTab === 'contracts' && <ContractsTab />}
