@@ -10,9 +10,11 @@ interface BulkEditModalProps {
   onSuccess: () => void;
 }
 
+type StringDeviceKey = Exclude<keyof Device, 'photos' | 'id'>;
+
 const BULK_FIELDS: {
-  key: keyof Device;
-  labelKey: keyof Device;
+  key: StringDeviceKey;
+  labelKey: StringDeviceKey;
   listId?: string;
   type?: 'number' | 'text';
   placeholder: string;

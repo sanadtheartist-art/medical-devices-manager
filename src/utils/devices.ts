@@ -1,4 +1,4 @@
-import type { Device, FieldNames, PrintSettings, ThemeName } from '../types';
+import type { CloudinarySettings, Device, FieldNames, PrintSettings, ThemeName } from '../types';
 
 export const THEMES: ThemeName[] = [
   'light',
@@ -78,8 +78,17 @@ export const DEFAULT_CONDITIONS = [
   'متقاعدة',
 ];
 
+export const DEFAULT_CLOUDINARY_SETTINGS: CloudinarySettings = {
+  cloudName: import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || '',
+  uploadPreset: import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || '',
+  folder: import.meta.env.VITE_CLOUDINARY_FOLDER || 'medical-devices',
+};
+
 export function normalizeDevice(d: Partial<Device>): Device {
-  return {
+  const photos = Array.isArray(d.photos)
+    ? d.photos.map((p) => (p || '').toString().trim()).filter(Boolean)
+    : [];
+  const base: Device = {
     department: (d.department || '').toString().trim(),
     deviceName: (d.deviceName || '').toString().trim(),
     brand: (d.brand || '').toString().trim(),
@@ -91,6 +100,8 @@ export function normalizeDevice(d: Partial<Device>): Device {
     condition: (d.condition || '').toString().trim(),
     notes: (d.notes || '-').toString().trim() || '-',
   };
+  if (photos.length > 0) base.photos = photos;
+  return base;
 }
 
 export function normalizeCondition(val: unknown): string {

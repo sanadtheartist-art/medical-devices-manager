@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import {
+  CloudArrowUp,
   Database,
   Eye,
   FileCode,
@@ -14,7 +15,8 @@ import {
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { useAppStore } from '../../store/useAppStore';
-import type { FieldNames, PersistedPayload, PrintSettings } from '../../types';
+import type { CloudinarySettings, FieldNames, PersistedPayload, PrintSettings } from '../../types';
+import { DEFAULT_CLOUDINARY_SETTINGS } from '../../utils/devices';
 import { exportToExcel, exportToPDF, parseExcelFile } from '../../utils/export';
 
 const FIELD_KEYS: (keyof FieldNames)[] = [
@@ -37,10 +39,12 @@ export function SettingsTab() {
   const logoUrl = useAppStore((s) => s.logoUrl);
   const fieldNames = useAppStore((s) => s.fieldNames);
   const printSettings = useAppStore((s) => s.printSettings);
+  const cloudinarySettings = useAppStore((s) => s.cloudinarySettings) ?? DEFAULT_CLOUDINARY_SETTINGS;
 
   const updateFacilitySettings = useAppStore((s) => s.updateFacilitySettings);
   const updatePrintSettings = useAppStore((s) => s.updatePrintSettings);
   const updateFieldNames = useAppStore((s) => s.updateFieldNames);
+  const updateCloudinarySettings = useAppStore((s) => s.updateCloudinarySettings);
   const importDevices = useAppStore((s) => s.importDevices);
   const restoreFullPayload = useAppStore((s) => s.restoreFullPayload);
   const clearAllDevices = useAppStore((s) => s.clearAllDevices);
@@ -49,11 +53,13 @@ export function SettingsTab() {
   const [facLogoDraft, setFacLogoDraft] = useState<string | null>(null);
   const [psDraft, setPsDraft] = useState<PrintSettings | null>(null);
   const [fnDraft, setFnDraft] = useState<FieldNames | null>(null);
+  const [cldDraft, setCldDraft] = useState<CloudinarySettings | null>(null);
 
   const facName = facNameDraft ?? facilityName;
   const facLogo = facLogoDraft ?? logoUrl;
   const psForm = psDraft ?? printSettings;
   const fnForm = fnDraft ?? fieldNames;
+  const cldForm = cldDraft ?? cloudinarySettings;
 
   const setPsForm = (updater: (prev: PrintSettings) => PrintSettings) => {
     setPsDraft((prev) => updater(prev ?? printSettings));
@@ -61,6 +67,10 @@ export function SettingsTab() {
 
   const setFnForm = (updater: (prev: FieldNames) => FieldNames) => {
     setFnDraft((prev) => updater(prev ?? fieldNames));
+  };
+
+  const setCldForm = (updater: (prev: CloudinarySettings) => CloudinarySettings) => {
+    setCldDraft((prev) => updater(prev ?? cloudinarySettings));
   };
 
   const excelImportRef = useRef<HTMLInputElement>(null);
@@ -130,9 +140,15 @@ export function SettingsTab() {
     toast.success('تم حفظ أسماء الحقول');
   };
 
+  const handleSaveCloudinary = () => {
+    updateCloudinarySettings(cldForm);
+    setCldDraft(null);
+    toast.success('تم حفظ إعدادات Cloudinary');
+  };
+
   const handleBackupJSON = () => {
     const json = JSON.stringify(
-      { devices, history, facilityName, logoUrl, fieldNames, printSettings },
+      { devices, history, facilityName, logoUrl, fieldNames, printSettings, cloudinarySettings },
       null,
       2
     );
@@ -300,6 +316,62 @@ export function SettingsTab() {
               <span>حذف جميع البيانات</span>
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* Cloudinary Photo Storage Settings */}
+      <div className="theme-card rounded-2xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b flex items-center gap-2" style={{ borderColor: 'var(--border)' }}>
+          <CloudArrowUp size={19} className="text-[var(--primary)]" weight="duotone" />
+          <h3 className="text-sm sm:text-base font-extrabold">إعدادات Cloudinary لصور الأجهزة</h3>
+        </div>
+        <div className="p-5 space-y-4">
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--text-light)' }}>
+            تُرفع صور الأجهزة مباشرة من المتصفح إلى حساب Cloudinary عبر{' '}
+            <strong>Unsigned Upload Preset</strong> (من لوحة تحكم Cloudinary ← Settings ← Upload ← Add upload preset ← Signing Mode: Unsigned).
+            لا تضع API Secret هنا أبداً. الصور للعرض داخل الموقع فقط ولا تُصدّر في Excel أو PDF.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label className="block text-xs font-bold mb-1">Cloud Name</label>
+              <input
+                value={cldForm.cloudName}
+                onChange={(e) => setCldForm((p) => ({ ...p, cloudName: e.target.value }))}
+                placeholder="مثال: dxyz123abc"
+                dir="ltr"
+                className="w-full px-3.5 py-2 rounded-xl text-sm theme-input"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">Unsigned Upload Preset</label>
+              <input
+                value={cldForm.uploadPreset}
+                onChange={(e) => setCldForm((p) => ({ ...p, uploadPreset: e.target.value }))}
+                placeholder="مثال: medical_devices_unsigned"
+                dir="ltr"
+                className="w-full px-3.5 py-2 rounded-xl text-sm theme-input"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">اسم المجلد (اختياري)</label>
+              <input
+                value={cldForm.folder}
+                onChange={(e) => setCldForm((p) => ({ ...p, folder: e.target.value }))}
+                placeholder="medical-devices"
+                dir="ltr"
+                className="w-full px-3.5 py-2 rounded-xl text-sm theme-input"
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleSaveCloudinary}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white cursor-pointer"
+            style={{ background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))' }}
+          >
+            <FloppyDisk size={16} weight="bold" />
+            <span>حفظ إعدادات Cloudinary</span>
+          </button>
         </div>
       </div>
 

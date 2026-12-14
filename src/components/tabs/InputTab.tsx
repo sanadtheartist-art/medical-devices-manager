@@ -14,6 +14,7 @@ import { useAppStore } from '../../store/useAppStore';
 import type { Device } from '../../types';
 import { normalizeDevice } from '../../utils/devices';
 import { parseExcelFile } from '../../utils/export';
+import { DevicePhotosField } from '../DevicePhotosField';
 import {
   getDeviceSuggestions,
   type DeviceTemplateSuggestion,
@@ -31,6 +32,7 @@ const EMPTY_DEVICE: Device = {
   maintenanceContract: '',
   condition: '',
   notes: '',
+  photos: [],
 };
 
 const AUTO_SUGGEST_KEY = 'medicalDevicesAutoSuggest';
@@ -538,6 +540,14 @@ export function InputTab() {
               </div>
             </div>
           )}
+
+          <div className="mt-4">
+            <DevicePhotosField
+              photos={form.photos || []}
+              onChange={(photos) => setForm((prev) => ({ ...prev, photos }))}
+              title={form.deviceName}
+            />
+          </div>
 
           <div className="flex items-center gap-3 mt-5 flex-wrap">
             <button

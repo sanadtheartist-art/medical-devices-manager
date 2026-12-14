@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   ArrowCounterClockwise,
+  Camera,
   CaretDown,
   CaretLeft,
   CaretRight,
@@ -27,6 +28,7 @@ import {
   type LegacyColumnDef,
 } from '@tanstack/react-table/legacy';
 import { toast } from 'sonner';
+import { getCloudinaryThumbUrl } from '../../services/cloudinary';
 import { useAppStore } from '../../store/useAppStore';
 import type { Device } from '../../types';
 import { isBadCondition, isGoodCondition, isMaintenanceCondition } from '../../utils/devices';
@@ -37,6 +39,7 @@ import {
   parseExcelFile,
 } from '../../utils/export';
 import { BulkEditModal } from '../BulkEditModal';
+import { PhotoLightboxModal } from '../PhotoLightboxModal';
 
 interface IndexedDevice extends Device {
   __absIndex: number;
@@ -71,6 +74,7 @@ export function ViewTab() {
   const [activeCell, setActiveCell] = useState<{ absIndex: number; field: keyof Device } | null>(null);
   const [selectedSet, setSelectedSet] = useState<Set<number>>(() => new Set());
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
+  const [lightboxState, setLightboxState] = useState<{ photos: string[]; title: string } | null>(null);
 
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -416,6 +420,60 @@ export function ViewTab() {
             </span>
           </InlineCell>
         ),
+      }),
+      columnHelper.display({
+        id: 'photos',
+        header: 'الصور',
+        cell: (info) => {
+          const photos = info.row.original.photos || [];
+          if (!photos.length) {
+            return (
+              <button
+                type="button"
+                onClick={() => {
+                  const orderedRefs = info.table
+                    .getSortedRowModel()
+                    .rows.map((r) => devices[r.original.__absIndex])
+                    .filter(Boolean);
+                  setEditingDeviceIndex(info.row.original.__absIndex, orderedRefs);
+                }}
+                title="إضافة صور للجهاز"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] opacity-60 hover:opacity-100 border border-dashed cursor-pointer"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <Camera size={13} />
+              </button>
+            );
+          }
+          return (
+            <button
+              type="button"
+              onClick={() =>
+                setLightboxState({
+                  photos,
+                  title: `${info.row.original.deviceName} — ${info.row.original.department}`,
+                })
+              }
+              title={`عرض الصور (${photos.length})`}
+              className="inline-flex items-center gap-1.5 cursor-pointer group"
+            >
+              <img
+                src={getCloudinaryThumbUrl(photos[0], 80)}
+                alt={info.row.original.deviceName}
+                className="w-8 h-8 rounded-lg object-cover border group-hover:scale-105 transition"
+                style={{ borderColor: 'var(--border)' }}
+              />
+              {photos.length > 1 && (
+                <span
+                  className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold font-num"
+                  style={{ background: 'rgba(var(--primary-rgb), 0.16)', color: 'var(--primary)' }}
+                >
+                  +{photos.length - 1}
+                </span>
+              )}
+            </button>
+          );
+        },
       }),
       columnHelper.display({
         id: 'actions',
@@ -898,7 +956,7 @@ export function ViewTab() {
             <tbody>
               {table.getRowModel().rows.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="py-10 text-center text-sm" style={{ color: 'var(--text-light)' }}>
+                  <td colSpan={14} className="py-10 text-center text-sm" style={{ color: 'var(--text-light)' }}>
                     لا توجد بيانات مطابقة
                   </td>
                 </tr>
@@ -1020,6 +1078,14 @@ export function ViewTab() {
           selectedIndices={validSelectedIndices}
           onClose={() => setBulkModalOpen(false)}
           onSuccess={() => setSelectedSet(new Set())}
+        />
+      )}
+
+      {lightboxState && (
+        <PhotoLightboxModal
+          photos={lightboxState.photos}
+          title={lightboxState.title}
+          onClose={() => setLightboxState(null)}
         />
       )}
     </div>

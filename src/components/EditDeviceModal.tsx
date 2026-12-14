@@ -10,6 +10,7 @@ import {
 import { toast } from 'sonner';
 import { useAppStore } from '../store/useAppStore';
 import type { Device } from '../types';
+import { DevicePhotosField } from './DevicePhotosField';
 
 export function EditDeviceModal() {
   const editingDeviceIndex = useAppStore((s) => s.editingDeviceIndex);
@@ -37,8 +38,8 @@ export function EditDeviceModal() {
   if (activeIndex === null || !devices[activeIndex]) return null;
 
   const initialDevice = isDuplicate
-    ? { ...devices[activeIndex], serialNumber: '' }
-    : { ...devices[activeIndex] };
+    ? { ...devices[activeIndex], serialNumber: '', photos: [] }
+    : { ...devices[activeIndex], photos: [...(devices[activeIndex].photos || [])] };
 
   const navList = !isDuplicate
     ? editingDeviceRefs && editingDeviceRefs.length > 0
@@ -74,6 +75,8 @@ export function EditDeviceModal() {
 }
 
 function isDeviceEqual(a: Device, b: Device): boolean {
+  const aPhotos = a.photos || [];
+  const bPhotos = b.photos || [];
   return (
     a.department === b.department &&
     a.deviceName === b.deviceName &&
@@ -84,7 +87,9 @@ function isDeviceEqual(a: Device, b: Device): boolean {
     a.supplyDate === b.supplyDate &&
     a.maintenanceContract === b.maintenanceContract &&
     a.condition === b.condition &&
-    a.notes === b.notes
+    a.notes === b.notes &&
+    aPhotos.length === bPhotos.length &&
+    aPhotos.every((p, i) => p === bPhotos[i])
   );
 }
 
@@ -396,6 +401,14 @@ function EditDeviceModalInner({
                 value={form.notes}
                 onChange={(e) => setField('notes', e.target.value)}
                 className="w-full px-3 py-2 rounded-xl text-sm theme-input"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <DevicePhotosField
+                photos={form.photos || []}
+                onChange={(photos) => setForm((prev) => ({ ...prev, photos }))}
+                title={form.deviceName}
               />
             </div>
           </div>

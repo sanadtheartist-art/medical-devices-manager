@@ -16,6 +16,13 @@ export interface Device {
   maintenanceContract: string;
   condition: string;
   notes: string;
+  photos?: string[];
+}
+
+export interface CloudinarySettings {
+  cloudName: string;
+  uploadPreset: string;
+  folder: string;
 }
 
 export interface HistoryEntry {
@@ -37,6 +44,13 @@ export interface FieldNames {
   maintenanceContract: string;
   condition: string;
   notes: string;
+  photos?: string[];
+}
+
+export interface CloudinarySettings {
+  cloudName: string;
+  uploadPreset: string;
+  folder: string;
 }
 
 export interface PrintSettings {
@@ -61,6 +75,7 @@ export interface PersistedPayload {
   logoUrl: string;
   fieldNames: FieldNames;
   printSettings: PrintSettings;
+  cloudinarySettings?: CloudinarySettings;
 }
 
 export interface CloudSnapshot {

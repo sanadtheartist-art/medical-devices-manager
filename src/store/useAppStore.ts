@@ -6,6 +6,7 @@ import {
 } from '../services/firebase';
 import type {
   CloudSnapshot,
+  CloudinarySettings,
   Device,
   FieldNames,
   HistoryEntry,
@@ -16,6 +17,7 @@ import type {
   ThemeName,
 } from '../types';
 import {
+  DEFAULT_CLOUDINARY_SETTINGS,
   DEFAULT_FIELD_NAMES,
   DEFAULT_PRINT_SETTINGS,
   THEMES,
@@ -96,6 +98,7 @@ function loadInitialPayload(): PersistedPayload {
         logoUrl: data.logoUrl || '',
         fieldNames: { ...DEFAULT_FIELD_NAMES, ...(data.fieldNames || {}) },
         printSettings: { ...DEFAULT_PRINT_SETTINGS, ...(data.printSettings || {}) },
+        cloudinarySettings: { ...DEFAULT_CLOUDINARY_SETTINGS, ...(data.cloudinarySettings || {}) },
       };
     }
   } catch (e) {
@@ -108,6 +111,7 @@ function loadInitialPayload(): PersistedPayload {
     logoUrl: '',
     fieldNames: { ...DEFAULT_FIELD_NAMES },
     printSettings: { ...DEFAULT_PRINT_SETTINGS },
+    cloudinarySettings: { ...DEFAULT_CLOUDINARY_SETTINGS },
   };
 }
 
@@ -165,6 +169,7 @@ interface AppStoreState extends PersistedPayload {
   updateFacilitySettings: (facilityName: string, logoUrl: string) => void;
   updatePrintSettings: (patch: Partial<PrintSettings>) => void;
   updateFieldNames: (fieldNames: FieldNames) => void;
+  updateCloudinarySettings: (patch: Partial<CloudinarySettings>) => void;
 
   applyRemotePayload: (data: Partial<PersistedPayload>) => void;
   restoreFullPayload: (payload: PersistedPayload) => Promise<boolean>;
@@ -193,6 +198,18 @@ function makeHistoryEntry(
     text: `${device.deviceName} - ${device.department}`,
     time: new Date().toLocaleString('ar-EG'),
     ts: Date.now(),
+  };
+}
+
+function buildPayload(s: AppStoreState, overrides: Partial<PersistedPayload> = {}): PersistedPayload {
+  return {
+    devices: overrides.devices ?? s.devices,
+    history: overrides.history ?? s.history,
+    facilityName: overrides.facilityName ?? s.facilityName,
+    logoUrl: overrides.logoUrl ?? s.logoUrl,
+    fieldNames: overrides.fieldNames ?? s.fieldNames,
+    printSettings: overrides.printSettings ?? s.printSettings,
+    cloudinarySettings: overrides.cloudinarySettings ?? s.cloudinarySettings,
   };
 }
 
@@ -297,14 +314,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     set((s) => {
       const devices = sortDevicesList([...s.devices, normalized]);
       const history = [entry, ...s.history].slice(0, 200);
-      const next: PersistedPayload = {
-        devices,
-        history,
-        facilityName: s.facilityName,
-        logoUrl: s.logoUrl,
-        fieldNames: s.fieldNames,
-        printSettings: s.printSettings,
-      };
+      const next = buildPayload(s, { devices, history });
       persistLocal(next);
       return next;
     });
@@ -324,14 +334,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         ? s.editingDeviceRefs.map((ref) => (ref === prev ? normalized : ref))
         : null;
       const history = [entry, ...s.history].slice(0, 200);
-      const next: PersistedPayload = {
-        devices,
-        history,
-        facilityName: s.facilityName,
-        logoUrl: s.logoUrl,
-        fieldNames: s.fieldNames,
-        printSettings: s.printSettings,
-      };
+      const next = buildPayload(s, { devices, history });
       persistLocal(next);
       return { ...next, undoStack, editingDeviceRefs };
     });
@@ -356,14 +359,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       devices[index] = updatedDevice;
       const entry = makeHistoryEntry('edit', updatedDevice);
       const history = [entry, ...s.history].slice(0, 200);
-      const next: PersistedPayload = {
-        devices,
-        history,
-        facilityName: s.facilityName,
-        logoUrl: s.logoUrl,
-        fieldNames: s.fieldNames,
-        printSettings: s.printSettings,
-      };
+      const next = buildPayload(s, { devices, history });
       persistLocal(next);
       return { ...next, undoStack };
     });
@@ -382,14 +378,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         department: patch.department || 'أقسام متعددة',
       });
       const history = [entry, ...s.history].slice(0, 200);
-      const next: PersistedPayload = {
-        devices,
-        history,
-        facilityName: s.facilityName,
-        logoUrl: s.logoUrl,
-        fieldNames: s.fieldNames,
-        printSettings: s.printSettings,
-      };
+      const next = buildPayload(s, { devices, history });
       persistLocal(next);
       return { ...next, undoStack };
     });
@@ -407,14 +396,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         department: 'قائمة الأجهزة',
       });
       const history = [entry, ...s.history].slice(0, 200);
-      const next: PersistedPayload = {
-        devices,
-        history,
-        facilityName: s.facilityName,
-        logoUrl: s.logoUrl,
-        fieldNames: s.fieldNames,
-        printSettings: s.printSettings,
-      };
+      const next = buildPayload(s, { devices, history });
       persistLocal(next);
       return { ...next, undoStack };
     });
@@ -429,14 +411,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       const entry = makeHistoryEntry('delete', target);
       const devices = s.devices.filter((_, idx) => idx !== index);
       const history = [entry, ...s.history].slice(0, 200);
-      const next: PersistedPayload = {
-        devices,
-        history,
-        facilityName: s.facilityName,
-        logoUrl: s.logoUrl,
-        fieldNames: s.fieldNames,
-        printSettings: s.printSettings,
-      };
+      const next = buildPayload(s, { devices, history });
       persistLocal(next);
       return { ...next, undoStack };
     });
@@ -448,14 +423,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     if (stack.length === 0) return null;
     const last = stack[stack.length - 1];
     set((s) => {
-      const next: PersistedPayload = {
-        devices: last.devices,
-        history: last.history,
-        facilityName: s.facilityName,
-        logoUrl: s.logoUrl,
-        fieldNames: s.fieldNames,
-        printSettings: s.printSettings,
-      };
+      const next = buildPayload(s, { devices: last.devices, history: last.history });
       persistLocal(next);
       return {
         ...next,
@@ -475,14 +443,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     set((s) => {
       const devices = sortDevicesList([...s.devices, ...normalizedList]);
       const history = [entry, ...s.history].slice(0, 200);
-      const next: PersistedPayload = {
-        devices,
-        history,
-        facilityName: s.facilityName,
-        logoUrl: s.logoUrl,
-        fieldNames: s.fieldNames,
-        printSettings: s.printSettings,
-      };
+      const next = buildPayload(s, { devices, history });
       persistLocal(next);
       return next;
     });
@@ -494,14 +455,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       const undoStack = s.devices.length
         ? [...s.undoStack, { devices: s.devices, history: s.history, label: `مسح الكل (${s.devices.length} جهاز)` }].slice(-15)
         : s.undoStack;
-      const next: PersistedPayload = {
-        devices: [],
-        history: s.history,
-        facilityName: s.facilityName,
-        logoUrl: s.logoUrl,
-        fieldNames: s.fieldNames,
-        printSettings: s.printSettings,
-      };
+      const next = buildPayload(s, { devices: [] });
       persistLocal(next);
       return { ...next, undoStack };
     });
@@ -510,14 +464,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   clearHistory: () => {
     set((s) => {
-      const next: PersistedPayload = {
-        devices: s.devices,
-        history: [],
-        facilityName: s.facilityName,
-        logoUrl: s.logoUrl,
-        fieldNames: s.fieldNames,
-        printSettings: s.printSettings,
-      };
+      const next = buildPayload(s, { history: [] });
       persistLocal(next);
       return next;
     });
@@ -526,14 +473,10 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   updateFacilitySettings: (facilityName, logoUrl) => {
     set((s) => {
-      const next: PersistedPayload = {
-        devices: s.devices,
-        history: s.history,
+      const next = buildPayload(s, {
         facilityName: facilityName.trim() || 'نظام إدارة الأجهزة الطبية',
         logoUrl: logoUrl.trim(),
-        fieldNames: s.fieldNames,
-        printSettings: s.printSettings,
-      };
+      });
       persistLocal(next);
       return next;
     });
@@ -542,14 +485,9 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   updatePrintSettings: (patch) => {
     set((s) => {
-      const next: PersistedPayload = {
-        devices: s.devices,
-        history: s.history,
-        facilityName: s.facilityName,
-        logoUrl: s.logoUrl,
-        fieldNames: s.fieldNames,
+      const next = buildPayload(s, {
         printSettings: { ...s.printSettings, ...patch },
-      };
+      });
       persistLocal(next);
       return next;
     });
@@ -558,14 +496,23 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   updateFieldNames: (fieldNames) => {
     set((s) => {
-      const next: PersistedPayload = {
-        devices: s.devices,
-        history: s.history,
-        facilityName: s.facilityName,
-        logoUrl: s.logoUrl,
-        fieldNames,
-        printSettings: s.printSettings,
-      };
+      const next = buildPayload(s, { fieldNames });
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  updateCloudinarySettings: (patch) => {
+    set((s) => {
+      const current = s.cloudinarySettings || DEFAULT_CLOUDINARY_SETTINGS;
+      const next = buildPayload(s, {
+        cloudinarySettings: {
+          cloudName: (patch.cloudName ?? current.cloudName).trim(),
+          uploadPreset: (patch.uploadPreset ?? current.uploadPreset).trim(),
+          folder: (patch.folder ?? current.folder).trim(),
+        },
+      });
       persistLocal(next);
       return next;
     });
@@ -583,6 +530,9 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         printSettings: data.printSettings
           ? { ...DEFAULT_PRINT_SETTINGS, ...data.printSettings }
           : s.printSettings,
+        cloudinarySettings: data.cloudinarySettings
+          ? { ...DEFAULT_CLOUDINARY_SETTINGS, ...data.cloudinarySettings }
+          : s.cloudinarySettings,
       };
       persistLocal(next);
       return next;
@@ -597,6 +547,10 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       logoUrl: payload.logoUrl || '',
       fieldNames: { ...DEFAULT_FIELD_NAMES, ...(payload.fieldNames || {}) },
       printSettings: { ...DEFAULT_PRINT_SETTINGS, ...(payload.printSettings || {}) },
+      cloudinarySettings: {
+        ...DEFAULT_CLOUDINARY_SETTINGS,
+        ...(payload.cloudinarySettings || get().cloudinarySettings || {}),
+      },
     };
     persistLocal(normalized);
     set(normalized);
@@ -617,6 +571,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         logoUrl: state.logoUrl,
         fieldNames: state.fieldNames,
         printSettings: state.printSettings,
+        cloudinarySettings: state.cloudinarySettings,
       });
       set({ syncStatusText: 'تمت المزامنة', syncStatusType: 'active' });
       return true;
