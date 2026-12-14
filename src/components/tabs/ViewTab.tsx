@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   ArrowCounterClockwise,
   CaretDown,
@@ -69,7 +69,6 @@ export function ViewTab() {
 
   const [quickEditMode, setQuickEditMode] = useState(false);
   const [activeCell, setActiveCell] = useState<{ absIndex: number; field: keyof Device } | null>(null);
-  const [cellDraft, setCellDraft] = useState('');
   const [selectedSet, setSelectedSet] = useState<Set<number>>(() => new Set());
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
@@ -145,68 +144,17 @@ export function ViewTab() {
     }
   };
 
-  const startInlineEdit = (absIndex: number, field: keyof Device, currentValue: string) => {
-    setActiveCell({ absIndex, field });
-    setCellDraft(currentValue === '-' ? '' : currentValue || '');
-  };
+  const commitInlineEdit = useCallback(
+    (absIndex: number, field: keyof Device, value: string) => {
+      patchDeviceField(absIndex, field, value);
+      setActiveCell(null);
+    },
+    [patchDeviceField]
+  );
 
-  const commitInlineEdit = () => {
-    if (!activeCell) return;
-    patchDeviceField(activeCell.absIndex, activeCell.field, cellDraft);
+  const cancelInlineEdit = useCallback(() => {
     setActiveCell(null);
-  };
-
-  const cancelInlineEdit = () => {
-    setActiveCell(null);
-  };
-
-  const renderEditableCell = (
-    row: IndexedDevice,
-    field: keyof Device,
-    displayNode: React.ReactNode,
-    options: { listId?: string; type?: 'text' | 'number' } = {}
-  ) => {
-    const isEditing = activeCell?.absIndex === row.__absIndex && activeCell?.field === field;
-    const rawVal = (row[field] || '').toString();
-
-    if (isEditing) {
-      return (
-        <input
-          autoFocus
-          type={options.type || 'text'}
-          list={options.listId}
-          value={cellDraft}
-          onChange={(e) => setCellDraft(e.target.value)}
-          onBlur={commitInlineEdit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              commitInlineEdit();
-            } else if (e.key === 'Escape') {
-              e.preventDefault();
-              cancelInlineEdit();
-            }
-          }}
-          className="w-full min-w-[96px] px-2 py-1 rounded-lg text-xs theme-input"
-        />
-      );
-    }
-
-    return (
-      <div
-        onClick={quickEditMode ? () => startInlineEdit(row.__absIndex, field, rawVal) : undefined}
-        onDoubleClick={() => startInlineEdit(row.__absIndex, field, rawVal)}
-        title={quickEditMode ? 'اضغط للتعديل السريع' : 'اضغط مرتين للتعديل السريع'}
-        className={`rounded-lg px-1 py-0.5 transition ${
-          quickEditMode
-            ? 'cursor-text ring-1 ring-dashed ring-[var(--primary)]/40 hover:ring-[var(--primary)]'
-            : 'cursor-pointer hover:bg-white/[0.04]'
-        }`}
-      >
-        {displayNode}
-      </div>
-    );
-  };
+  }, []);
 
   const toggleRowSelection = (absIdx: number) => {
     setSelectedSet((prev) => {
@@ -275,84 +223,150 @@ export function ViewTab() {
       }),
       columnHelper.accessor('department', {
         header: fieldNames.department,
-        cell: (info) =>
-          renderEditableCell(
-            info.row.original,
-            'department',
+        cell: (info) => (
+          <InlineCell
+            row={info.row.original}
+            field="department"
+            listId="dept-list"
+            quickEditMode={quickEditMode}
+            activeCell={activeCell}
+            onStart={setActiveCell}
+            onCommit={commitInlineEdit}
+            onCancel={cancelInlineEdit}
+          >
             <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-400 whitespace-nowrap">
               {info.getValue() || '-'}
-            </span>,
-            { listId: 'dept-list' }
-          ),
+            </span>
+          </InlineCell>
+        ),
       }),
       columnHelper.accessor('deviceName', {
         header: fieldNames.deviceName,
-        cell: (info) =>
-          renderEditableCell(
-            info.row.original,
-            'deviceName',
-            <span className="font-bold">{info.getValue() || '-'}</span>,
-            { listId: 'device-name-list' }
-          ),
+        cell: (info) => (
+          <InlineCell
+            row={info.row.original}
+            field="deviceName"
+            listId="device-name-list"
+            quickEditMode={quickEditMode}
+            activeCell={activeCell}
+            onStart={setActiveCell}
+            onCommit={commitInlineEdit}
+            onCancel={cancelInlineEdit}
+          >
+            <span className="font-bold">{info.getValue() || '-'}</span>
+          </InlineCell>
+        ),
       }),
       columnHelper.accessor('brand', {
         header: fieldNames.brand,
-        cell: (info) =>
-          renderEditableCell(info.row.original, 'brand', info.getValue() || '-', {
-            listId: 'brand-list',
-          }),
+        cell: (info) => (
+          <InlineCell
+            row={info.row.original}
+            field="brand"
+            listId="brand-list"
+            quickEditMode={quickEditMode}
+            activeCell={activeCell}
+            onStart={setActiveCell}
+            onCommit={commitInlineEdit}
+            onCancel={cancelInlineEdit}
+          >
+            {info.getValue() || '-'}
+          </InlineCell>
+        ),
       }),
       columnHelper.accessor('model', {
         header: fieldNames.model,
-        cell: (info) =>
-          renderEditableCell(info.row.original, 'model', info.getValue() || '-', {
-            listId: 'model-list',
-          }),
+        cell: (info) => (
+          <InlineCell
+            row={info.row.original}
+            field="model"
+            listId="model-list"
+            quickEditMode={quickEditMode}
+            activeCell={activeCell}
+            onStart={setActiveCell}
+            onCommit={commitInlineEdit}
+            onCancel={cancelInlineEdit}
+          >
+            {info.getValue() || '-'}
+          </InlineCell>
+        ),
       }),
       columnHelper.accessor('serialNumber', {
         header: fieldNames.serialNumber,
-        cell: (info) =>
-          renderEditableCell(
-            info.row.original,
-            'serialNumber',
+        cell: (info) => (
+          <InlineCell
+            row={info.row.original}
+            field="serialNumber"
+            quickEditMode={quickEditMode}
+            activeCell={activeCell}
+            onStart={setActiveCell}
+            onCommit={commitInlineEdit}
+            onCancel={cancelInlineEdit}
+          >
             <span className="text-[11px] font-mono" style={{ color: 'var(--text-light)' }}>
               {info.getValue() || '-'}
             </span>
-          ),
+          </InlineCell>
+        ),
       }),
       columnHelper.accessor('originCountry', {
         header: fieldNames.originCountry,
-        cell: (info) =>
-          renderEditableCell(info.row.original, 'originCountry', info.getValue() || '-', {
-            listId: 'country-list',
-          }),
+        cell: (info) => (
+          <InlineCell
+            row={info.row.original}
+            field="originCountry"
+            listId="country-list"
+            quickEditMode={quickEditMode}
+            activeCell={activeCell}
+            onStart={setActiveCell}
+            onCommit={commitInlineEdit}
+            onCancel={cancelInlineEdit}
+          >
+            {info.getValue() || '-'}
+          </InlineCell>
+        ),
       }),
       columnHelper.accessor('supplyDate', {
         header: fieldNames.supplyDate,
-        cell: (info) =>
-          renderEditableCell(
-            info.row.original,
-            'supplyDate',
-            <span className="font-num">{info.getValue() || '-'}</span>,
-            { type: 'number' }
-          ),
+        cell: (info) => (
+          <InlineCell
+            row={info.row.original}
+            field="supplyDate"
+            type="number"
+            quickEditMode={quickEditMode}
+            activeCell={activeCell}
+            onStart={setActiveCell}
+            onCommit={commitInlineEdit}
+            onCancel={cancelInlineEdit}
+          >
+            <span className="font-num">{info.getValue() || '-'}</span>
+          </InlineCell>
+        ),
       }),
       columnHelper.accessor('maintenanceContract', {
         header: fieldNames.maintenanceContract,
         cell: (info) => {
           const val = info.getValue() || 'لا يوجد';
           const isNone = val === 'لا يوجد';
-          return renderEditableCell(
-            info.row.original,
-            'maintenanceContract',
-            <span
-              className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
-                isNone ? 'bg-slate-500/15 text-slate-400' : 'bg-indigo-500/15 text-indigo-400'
-              }`}
+          return (
+            <InlineCell
+              row={info.row.original}
+              field="maintenanceContract"
+              listId="contract-list"
+              quickEditMode={quickEditMode}
+              activeCell={activeCell}
+              onStart={setActiveCell}
+              onCommit={commitInlineEdit}
+              onCancel={cancelInlineEdit}
             >
-              {val}
-            </span>,
-            { listId: 'contract-list' }
+              <span
+                className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
+                  isNone ? 'bg-slate-500/15 text-slate-400' : 'bg-indigo-500/15 text-indigo-400'
+                }`}
+              >
+                {val}
+              </span>
+            </InlineCell>
           );
         },
       }),
@@ -367,26 +381,41 @@ export function ViewTab() {
             : isMaintenanceCondition(val)
             ? 'bg-amber-500/15 text-amber-400'
             : 'bg-slate-500/15 text-slate-400';
-          return renderEditableCell(
-            info.row.original,
-            'condition',
-            <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${cls}`}>
-              {val}
-            </span>,
-            { listId: 'condition-list' }
+          return (
+            <InlineCell
+              row={info.row.original}
+              field="condition"
+              listId="condition-list"
+              quickEditMode={quickEditMode}
+              activeCell={activeCell}
+              onStart={setActiveCell}
+              onCommit={commitInlineEdit}
+              onCancel={cancelInlineEdit}
+            >
+              <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${cls}`}>
+                {val}
+              </span>
+            </InlineCell>
           );
         },
       }),
       columnHelper.accessor('notes', {
         header: fieldNames.notes,
-        cell: (info) =>
-          renderEditableCell(
-            info.row.original,
-            'notes',
+        cell: (info) => (
+          <InlineCell
+            row={info.row.original}
+            field="notes"
+            quickEditMode={quickEditMode}
+            activeCell={activeCell}
+            onStart={setActiveCell}
+            onCommit={commitInlineEdit}
+            onCancel={cancelInlineEdit}
+          >
             <span className="block max-w-[160px] truncate text-xs" title={info.getValue()}>
               {info.getValue() || '-'}
             </span>
-          ),
+          </InlineCell>
+        ),
       }),
       columnHelper.display({
         id: 'actions',
@@ -448,7 +477,8 @@ export function ViewTab() {
       selectedSet,
       quickEditMode,
       activeCell,
-      cellDraft,
+      commitInlineEdit,
+      cancelInlineEdit,
       setEditingDeviceIndex,
       setDuplicateSourceIndex,
       deleteDevice,
@@ -986,5 +1016,97 @@ export function ViewTab() {
         />
       )}
     </div>
+  );
+}
+
+function InlineCell({
+  row,
+  field,
+  listId,
+  type = 'text',
+  quickEditMode,
+  activeCell,
+  onStart,
+  onCommit,
+  onCancel,
+  children,
+}: {
+  row: IndexedDevice;
+  field: keyof Device;
+  listId?: string;
+  type?: 'text' | 'number';
+  quickEditMode: boolean;
+  activeCell: { absIndex: number; field: keyof Device } | null;
+  onStart: (cell: { absIndex: number; field: keyof Device }) => void;
+  onCommit: (absIndex: number, field: keyof Device, value: string) => void;
+  onCancel: () => void;
+  children: React.ReactNode;
+}) {
+  const isEditing = activeCell?.absIndex === row.__absIndex && activeCell?.field === field;
+  const rawVal = (row[field] || '').toString();
+
+  if (isEditing) {
+    return (
+      <InlineCellInput
+        key={`${row.__absIndex}-${field}`}
+        initialValue={rawVal === '-' ? '' : rawVal}
+        listId={listId}
+        type={type}
+        onCommit={(val) => onCommit(row.__absIndex, field, val)}
+        onCancel={onCancel}
+      />
+    );
+  }
+
+  return (
+    <div
+      onClick={quickEditMode ? () => onStart({ absIndex: row.__absIndex, field }) : undefined}
+      onDoubleClick={() => onStart({ absIndex: row.__absIndex, field })}
+      title={quickEditMode ? 'اضغط للتعديل السريع' : 'اضغط مرتين للتعديل السريع'}
+      className={`rounded-lg px-1 py-0.5 transition ${
+        quickEditMode
+          ? 'cursor-text ring-1 ring-dashed ring-[var(--primary)]/40 hover:ring-[var(--primary)]'
+          : 'cursor-pointer hover:bg-white/[0.04]'
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function InlineCellInput({
+  initialValue,
+  listId,
+  type,
+  onCommit,
+  onCancel,
+}: {
+  initialValue: string;
+  listId?: string;
+  type: 'text' | 'number';
+  onCommit: (value: string) => void;
+  onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState(initialValue);
+
+  return (
+    <input
+      autoFocus
+      type={type}
+      list={listId}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => onCommit(draft)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          onCommit(draft);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          onCancel();
+        }
+      }}
+      className="w-full min-w-[96px] px-2 py-1 rounded-lg text-xs theme-input"
+    />
   );
 }
