@@ -244,7 +244,7 @@ export function exportToPDF(
     <meta charset="UTF-8"><title>${escapeHtml(title)}</title>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
-      *{margin:0;padding:0;box-sizing:border-box}
+      *{margin:0;padding:0;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
       body{font-family:'Cairo',sans-serif;direction:rtl;padding:16px;font-size:11px;position:relative;color:#1e293b;background:#fff}
       .header{text-align:center;margin-bottom:16px;padding:16px;background:linear-gradient(135deg,${pColor},${pColorDark});color:#fff;border-radius:10px;position:relative;z-index:1}
       .header h1{font-size:18px;font-weight:900}
@@ -427,7 +427,7 @@ export function printLabelsWindow(
     <meta charset="UTF-8"><title>ملصقات الأجهزة</title>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     <style>
-      *{margin:0;padding:0;box-sizing:border-box}
+      *{margin:0;padding:0;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
       body{font-family:'Cairo',sans-serif;direction:rtl;padding:${ls.marginMm}mm;background:#fff;color:#1e293b}
       .print-header{text-align:center;margin-bottom:12px;padding:10px 14px;background:linear-gradient(135deg,${pColor},${pColorDark});color:#fff;border-radius:8px;position:relative;z-index:1}
       .print-header h2{font-size:16px;font-weight:800}

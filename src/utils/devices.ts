@@ -112,7 +112,7 @@ export const DEFAULT_LABEL_SETTINGS: LabelSettings = {
   highlightSerial: false,
   showConditionBadge: false,
   customBadgeText: '',
-  watermarkMode: 'page',
+  watermarkMode: 'per-label',
   watermarkText: '',
   watermarkOpacity: 12,
   visibleFields: {

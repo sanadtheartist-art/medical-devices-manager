@@ -562,10 +562,10 @@ export function LabelsTab() {
               <div className="flex items-center gap-1.5 flex-wrap">
                 {(
                   [
-                    { id: 'none', label: 'بدون' },
-                    { id: 'page', label: 'على الصفحة' },
                     { id: 'per-label', label: 'داخل كل ملصق' },
+                    { id: 'page', label: 'على الصفحة' },
                     { id: 'both', label: 'كلاهما' },
+                    { id: 'none', label: 'بدون' },
                   ] as { id: LabelWatermarkMode; label: string }[]
                 ).map((mode) => (
                   <button
@@ -587,7 +587,22 @@ export function LabelsTab() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
               <div>
-                <label className="block text-xs font-bold mb-1">نص العلامة المائية (اختياري)</label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="text-xs font-bold">نص العلامة المائية (اختياري)</label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateLabelSettings({
+                        watermarkText: facilityDisplay,
+                        watermarkMode: ls.watermarkMode === 'none' ? 'per-label' : ls.watermarkMode,
+                      })
+                    }
+                    className="text-[10px] font-bold underline cursor-pointer"
+                    style={{ color: 'var(--primary)' }}
+                  >
+                    استخدام اسم المنشأة
+                  </button>
+                </div>
                 <input
                   value={ls.watermarkText || ''}
                   onChange={(e) => {
