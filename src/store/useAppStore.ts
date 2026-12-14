@@ -86,6 +86,14 @@ function loadInitialTheme(): ThemeName {
   return 'dark-blue';
 }
 
+function resolveCloudinarySettings(incoming?: Partial<CloudinarySettings>): CloudinarySettings {
+  return {
+    cloudName: incoming?.cloudName?.trim() || DEFAULT_CLOUDINARY_SETTINGS.cloudName,
+    uploadPreset: incoming?.uploadPreset?.trim() || DEFAULT_CLOUDINARY_SETTINGS.uploadPreset,
+    folder: incoming?.folder?.trim() || DEFAULT_CLOUDINARY_SETTINGS.folder,
+  };
+}
+
 function loadInitialPayload(): PersistedPayload {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -98,7 +106,7 @@ function loadInitialPayload(): PersistedPayload {
         logoUrl: data.logoUrl || '',
         fieldNames: { ...DEFAULT_FIELD_NAMES, ...(data.fieldNames || {}) },
         printSettings: { ...DEFAULT_PRINT_SETTINGS, ...(data.printSettings || {}) },
-        cloudinarySettings: { ...DEFAULT_CLOUDINARY_SETTINGS, ...(data.cloudinarySettings || {}) },
+        cloudinarySettings: resolveCloudinarySettings(data.cloudinarySettings),
       };
     }
   } catch (e) {
@@ -531,7 +539,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
           ? { ...DEFAULT_PRINT_SETTINGS, ...data.printSettings }
           : s.printSettings,
         cloudinarySettings: data.cloudinarySettings
-          ? { ...DEFAULT_CLOUDINARY_SETTINGS, ...data.cloudinarySettings }
+          ? resolveCloudinarySettings(data.cloudinarySettings)
           : s.cloudinarySettings,
       };
       persistLocal(next);
@@ -547,10 +555,9 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       logoUrl: payload.logoUrl || '',
       fieldNames: { ...DEFAULT_FIELD_NAMES, ...(payload.fieldNames || {}) },
       printSettings: { ...DEFAULT_PRINT_SETTINGS, ...(payload.printSettings || {}) },
-      cloudinarySettings: {
-        ...DEFAULT_CLOUDINARY_SETTINGS,
-        ...(payload.cloudinarySettings || get().cloudinarySettings || {}),
-      },
+      cloudinarySettings: resolveCloudinarySettings(
+        payload.cloudinarySettings || get().cloudinarySettings
+      ),
     };
     persistLocal(normalized);
     set(normalized);

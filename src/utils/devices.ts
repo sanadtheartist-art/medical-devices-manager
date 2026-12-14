@@ -79,8 +79,8 @@ export const DEFAULT_CONDITIONS = [
 ];
 
 export const DEFAULT_CLOUDINARY_SETTINGS: CloudinarySettings = {
-  cloudName: import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || '',
-  uploadPreset: import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || '',
+  cloudName: import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'daajmgl8b',
+  uploadPreset: import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'chat_unsigned',
   folder: import.meta.env.VITE_CLOUDINARY_FOLDER || 'medical-devices',
 };
 
