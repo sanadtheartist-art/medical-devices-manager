@@ -11,6 +11,9 @@ import {
 import { toast } from 'sonner';
 import { useAppStore } from '../store/useAppStore';
 import type { Device } from '../types';
+import { DEVICE_CONDITION_OPTIONS } from '../utils/devices.ts';
+import { getManufacturerCountry } from '../utils/manufacturers.ts';
+import { DeviceConditionSelect } from './DeviceConditionSelect.tsx';
 import { DevicePhotosField } from './DevicePhotosField';
 
 export function EditDeviceModal() {
@@ -38,9 +41,12 @@ export function EditDeviceModal() {
 
   if (activeIndex === null || !devices[activeIndex]) return null;
 
-  const initialDevice = isDuplicate
-    ? { ...devices[activeIndex], serialNumber: '', photos: [] }
-    : { ...devices[activeIndex], photos: [...(devices[activeIndex].photos || [])] };
+  const sourceDevice = devices[activeIndex];
+  const initialDevice = {
+    ...sourceDevice,
+    originCountry: sourceDevice.originCountry || getManufacturerCountry(sourceDevice.brand) || '',
+    ...(isDuplicate ? { serialNumber: '', photos: [] } : { photos: [...(sourceDevice.photos || [])] }),
+  };
 
   const navList = !isDuplicate
     ? editingDeviceRefs && editingDeviceRefs.length > 0
@@ -123,7 +129,14 @@ function EditDeviceModalInner({
   const hasNext = !isDuplicate && navPos >= 0 && navPos < navList.length - 1;
 
   const setField = (key: keyof Device, value: string) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      if (key === 'brand') {
+        const country = getManufacturerCountry(value);
+        if (country) next.originCountry = country;
+      }
+      return next;
+    });
   };
 
   const tryNavigate = useCallback(
@@ -154,8 +167,12 @@ function EditDeviceModalInner({
   }, [isDuplicate, navList.length, hasPrev, hasNext, navPos, tryNavigate]);
 
   const buildPayload = (): Device | null => {
-    if (!form.department.trim() || !form.deviceName.trim() || !form.condition.trim()) {
+    if (!form.department.trim() || !form.deviceName.trim()) {
       toast.error('يرجى ملء الحقول المطلوبة');
+      return null;
+    }
+    if (!DEVICE_CONDITION_OPTIONS.some((condition) => condition === form.condition)) {
+      toast.error('اختر حالة الجهاز: يعمل أو معطل');
       return null;
     }
     return {
@@ -341,6 +358,9 @@ function EditDeviceModalInner({
                 onChange={(e) => setField('brand', e.target.value)}
                 className="w-full px-3 py-2 rounded-xl text-sm theme-input"
               />
+              <p className="text-[11px] mt-1" style={{ color: 'var(--text-light)' }}>
+                اختيار شركة معروفة يملأ بلد المنشأ تلقائياً، ويمكنك تغييره.
+              </p>
             </div>
 
             <div>
@@ -405,11 +425,9 @@ function EditDeviceModalInner({
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-bold mb-1">{fieldNames.condition}</label>
-              <input
-                list="condition-list"
+              <DeviceConditionSelect
                 value={form.condition}
-                onChange={(e) => setField('condition', e.target.value)}
-                placeholder="اكتب أو اختر الحالة..."
+                onChange={(value) => setField('condition', value)}
                 required
                 className="w-full px-3 py-2 rounded-xl text-sm theme-input"
               />

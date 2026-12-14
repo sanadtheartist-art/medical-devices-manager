@@ -15,7 +15,7 @@ import {
   isBadCondition,
   isGoodCondition,
   normalizeCondition,
-} from './devices';
+} from './devices.ts';
 
 function getPrintLayoutCSS(settings: PrintSettings): string {
   const pageSize = ['A4', 'Letter', 'Legal'].includes(settings.pageSize) ? settings.pageSize : 'A4';

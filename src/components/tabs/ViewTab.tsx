@@ -32,14 +32,20 @@ import { toast } from 'sonner';
 import { getCloudinaryThumbUrl } from '../../services/cloudinary';
 import { useAppStore } from '../../store/useAppStore';
 import type { Device, FieldNames } from '../../types';
-import { isBadCondition, isGoodCondition, isMaintenanceCondition } from '../../utils/devices';
+import {
+  isBadCondition,
+  isGoodCondition,
+  isMaintenanceCondition,
+} from '../../utils/devices.ts';
+import { getManufacturerCountry } from '../../utils/manufacturers.ts';
 import {
   copyDevicesAsTSV,
   exportToExcel,
   exportToPDF,
   parseExcelFile,
 } from '../../utils/export';
-import { BulkEditModal } from '../BulkEditModal';
+import { DeviceConditionSelect } from '../DeviceConditionSelect.tsx';
+import { BulkEditModal } from '../BulkEditModal.tsx';
 import { PageIntro } from '../PageIntro';
 import { PhotoLightboxModal } from '../PhotoLightboxModal';
 
@@ -171,6 +177,10 @@ export function ViewTab() {
   const commitInlineEdit = useCallback(
     (absIndex: number, field: keyof Device, value: string) => {
       patchDeviceField(absIndex, field, value);
+      if (field === 'brand') {
+        const country = getManufacturerCountry(value);
+        if (country) patchDeviceField(absIndex, 'originCountry', country);
+      }
       setActiveCell(null);
     },
     [patchDeviceField]
@@ -1377,6 +1387,19 @@ function InlineCell({
   const rawVal = (row[field] || '').toString();
 
   if (isEditing) {
+    if (field === 'condition') {
+      return (
+        <DeviceConditionSelect
+          value={rawVal}
+          onChange={(value) => {
+            if (value) onCommit(row.__absIndex, field, value);
+          }}
+          className="w-full min-w-[96px] px-2 py-1 rounded-lg text-xs theme-input"
+          ariaLabel="حالة الجهاز"
+        />
+      );
+    }
+
     return (
       <InlineCellInput
         key={`${row.__absIndex}-${field}`}

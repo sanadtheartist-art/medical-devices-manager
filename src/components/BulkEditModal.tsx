@@ -3,6 +3,9 @@ import { Checks, FloppyDisk, X } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { useAppStore } from '../store/useAppStore';
 import type { Device } from '../types';
+import { DEVICE_CONDITION_OPTIONS } from '../utils/devices.ts';
+import { getManufacturerCountry } from '../utils/manufacturers.ts';
+import { DeviceConditionSelect } from './DeviceConditionSelect.tsx';
 
 interface BulkEditModalProps {
   selectedIndices: number[];
@@ -16,11 +19,11 @@ const BULK_FIELDS: {
   key: StringDeviceKey;
   labelKey: StringDeviceKey;
   listId?: string;
-  type?: 'number' | 'text';
+  type?: 'number' | 'condition';
   placeholder: string;
 }[] = [
   { key: 'department', labelKey: 'department', listId: 'dept-list', placeholder: 'القسم الجديد...' },
-  { key: 'condition', labelKey: 'condition', listId: 'condition-list', placeholder: 'الحالة الفنية الجديدة...' },
+  { key: 'condition', labelKey: 'condition', type: 'condition', placeholder: 'الحالة الفنية الجديدة...' },
   { key: 'maintenanceContract', labelKey: 'maintenanceContract', listId: 'contract-list', placeholder: 'عقد الصيانة الجديد...' },
   { key: 'originCountry', labelKey: 'originCountry', listId: 'country-list', placeholder: 'بلد المنشأ الجديد...' },
   { key: 'supplyDate', labelKey: 'supplyDate', type: 'number', placeholder: 'مثال: 2024' },
@@ -64,9 +67,22 @@ export function BulkEditModal({ selectedIndices, onClose, onSuccess }: BulkEditM
       }
     }
 
+    if (
+      enabledFields.condition &&
+      !DEVICE_CONDITION_OPTIONS.some((condition) => condition === values.condition)
+    ) {
+      toast.error('اختر حالة الجهاز: يعمل أو معطل');
+      return;
+    }
+
     if (!hasAny) {
       toast.error('اختر حقلاً واحداً على الأقل للتعديل الجماعي');
       return;
+    }
+
+    if (enabledFields.brand && !enabledFields.originCountry) {
+      const country = getManufacturerCountry(values.brand || '');
+      if (country) patch.originCountry = country;
     }
 
     bulkUpdateDevices(selectedIndices, patch);
@@ -129,14 +145,23 @@ export function BulkEditModal({ selectedIndices, onClose, onSuccess }: BulkEditM
                     />
                     <span>{fieldNames[f.labelKey as keyof typeof fieldNames]}</span>
                   </label>
-                  <input
-                    type={f.type || 'text'}
-                    list={f.listId}
-                    value={values[f.key] || ''}
-                    onChange={(e) => setVal(f.key, e.target.value)}
-                    placeholder={f.placeholder}
-                    className="w-full px-3 py-2 rounded-xl text-sm theme-input"
-                  />
+                  {f.type === 'condition' ? (
+                    <DeviceConditionSelect
+                      value={values[f.key] || ''}
+                      onChange={(value) => setVal(f.key, value)}
+                      required={checked}
+                      className="w-full px-3 py-2 rounded-xl text-sm theme-input"
+                    />
+                  ) : (
+                    <input
+                      type={f.type || 'text'}
+                      list={f.listId}
+                      value={values[f.key] || ''}
+                      onChange={(e) => setVal(f.key, e.target.value)}
+                      placeholder={f.placeholder}
+                      className="w-full px-3 py-2 rounded-xl text-sm theme-input"
+                    />
+                  )}
                 </div>
               );
             })}

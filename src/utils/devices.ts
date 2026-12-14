@@ -100,16 +100,9 @@ export const DEFAULT_CONTRACTS = [
   'لايف كير',
 ];
 
-export const DEFAULT_CONDITIONS = [
-  'صالح',
-  'غير صالح',
-  'تعمل',
-  'لا تعمل',
-  'تحت الصيانة',
-  'تعمل جزئياً',
-  'مُعطلة',
-  'متقاعدة',
-];
+export const DEVICE_CONDITION_OPTIONS = ['يعمل', 'معطل'] as const;
+export type DeviceCondition = (typeof DEVICE_CONDITION_OPTIONS)[number];
+export const DEFAULT_CONDITIONS = [...DEVICE_CONDITION_OPTIONS];
 
 export const DEFAULT_CLOUDINARY_SETTINGS: CloudinarySettings = {
   cloudName: import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'daajmgl8b',
@@ -373,12 +366,12 @@ export function normalizeDevice(d: Partial<Device>): Device {
 export function normalizeCondition(val: unknown): string {
   if (!val) return 'غير محدد';
   const v = val.toString().trim();
-  if (/يعمل|تعمل|working|good|ok|سليم/i.test(v) && !/لا يعمل|لا تعمل|جزئ/i.test(v)) return 'تعمل';
-  if (/لا يعمل|لا تعمل|not working|broken|عطل/i.test(v)) return 'لا تعمل';
-  if (/جزئ|partial/i.test(v)) return 'تعمل جزئياً';
-  if (/صيانة|maintenance|repair/i.test(v)) return 'تحت الصيانة';
-  if (/معطل|مُعطل/i.test(v)) return 'مُعطلة';
-  if (/متقاعد|retire|خارج/i.test(v)) return 'متقاعدة';
+  if (
+    /لا يعمل|لا تعمل|not working|broken|عطل|غير صالح|معطل|معطلة|جزئ|partial|صيانة|maintenance|repair|متقاعد|retire|خارج/i.test(v)
+  ) {
+    return 'معطل';
+  }
+  if (/يعمل|تعمل|working|good|ok|سليم|صالح/i.test(v)) return 'يعمل';
   return v || 'غير محدد';
 }
 
@@ -389,12 +382,26 @@ export function isGoodCondition(cond: string): boolean {
 
 export function isBadCondition(cond: string): boolean {
   const c = (cond || '').trim();
-  return c === 'غير صالح' || c === 'لا تعمل' || c === 'لا يعمل' || c === 'مُعطلة' || c === 'معطل';
+  return (
+    c === 'غير صالح' ||
+    c === 'لا تعمل' ||
+    c === 'لا يعمل' ||
+    c === 'مُعطلة' ||
+    c === 'معطلة' ||
+    c === 'معطل'
+  );
 }
 
 export function isMaintenanceCondition(cond: string): boolean {
   const c = (cond || '').trim();
   return c === 'تحت الصيانة' || c === 'تعمل جزئياً';
+}
+
+export function toDeviceCondition(value: unknown): DeviceCondition | '' {
+  const condition = normalizeCondition(value);
+  if (isGoodCondition(condition)) return 'يعمل';
+  if (isBadCondition(condition) || isMaintenanceCondition(condition)) return 'معطل';
+  return '';
 }
 
 export function sortDevicesList(devices: Device[]): Device[] {

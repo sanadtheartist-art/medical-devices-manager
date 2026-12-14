@@ -1,6 +1,11 @@
 import { useMemo } from 'react';
 import { useAppStore } from '../store/useAppStore';
-import { DEFAULT_CONDITIONS, DEFAULT_CONTRACTS, DEFAULT_COUNTRIES } from '../utils/devices';
+import {
+  DEFAULT_CONTRACTS,
+  DEFAULT_COUNTRIES,
+  DEVICE_CONDITION_OPTIONS,
+} from '../utils/devices.ts';
+import { MEDICAL_DEVICE_MANUFACTURERS } from '../utils/manufacturers.ts';
 import { getUniqueFieldValues } from '../utils/suggestions';
 
 export function DeviceDatalists() {
@@ -17,7 +22,13 @@ export function DeviceDatalists() {
     [devices, snapshotDevices]
   );
   const brands = useMemo(
-    () => getUniqueFieldValues(devices, snapshotDevices, 'brand'),
+    () =>
+      getUniqueFieldValues(
+        devices,
+        snapshotDevices,
+        'brand',
+        MEDICAL_DEVICE_MANUFACTURERS.map((manufacturer) => manufacturer.name)
+      ),
     [devices, snapshotDevices]
   );
   const models = useMemo(
@@ -36,10 +47,7 @@ export function DeviceDatalists() {
       ]),
     [devices, snapshotDevices, contractRecords]
   );
-  const conditions = useMemo(
-    () => getUniqueFieldValues(devices, snapshotDevices, 'condition', DEFAULT_CONDITIONS),
-    [devices, snapshotDevices]
-  );
+  const conditions = DEVICE_CONDITION_OPTIONS;
 
   return (
     <>

@@ -11,8 +11,15 @@ import {
 import { toast } from 'sonner';
 import { getCloudinaryThumbUrl } from '../services/cloudinary';
 import { useAppStore } from '../store/useAppStore';
-import { DEFAULT_MAINTENANCE_TYPES, isBadCondition, isGoodCondition } from '../utils/devices';
+import {
+  DEFAULT_MAINTENANCE_TYPES,
+  DEVICE_CONDITION_OPTIONS,
+  isBadCondition,
+  isGoodCondition,
+  toDeviceCondition,
+} from '../utils/devices.ts';
 import { printDeviceReport } from '../utils/export';
+import { DeviceConditionSelect } from './DeviceConditionSelect.tsx';
 import { DevicePhotosField } from './DevicePhotosField';
 import { PhotoLightboxModal } from './PhotoLightboxModal';
 
@@ -69,7 +76,7 @@ function DeviceMaintenanceInner({
   );
   const [partsReplaced, setPartsReplaced] = useState('');
   const [cost, setCost] = useState('');
-  const [statusAfter, setStatusAfter] = useState(device?.condition || 'صالح');
+  const [statusAfter, setStatusAfter] = useState<string>(toDeviceCondition(device?.condition));
   const [nextDueDate, setNextDueDate] = useState('');
   const [notes, setNotes] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
@@ -87,6 +94,10 @@ function DeviceMaintenanceInner({
     e.preventDefault();
     if (!date.trim() || !type.trim()) {
       toast.error('يرجى إدخال التاريخ ونوع الصيانة');
+      return;
+    }
+    if (!DEVICE_CONDITION_OPTIONS.some((condition) => condition === statusAfter)) {
+      toast.error('اختر حالة الجهاز بعد الصيانة: يعمل أو معطل');
       return;
     }
     addMaintenanceLog(
@@ -258,10 +269,10 @@ function DeviceMaintenanceInner({
 
               <div>
                 <label className="block text-xs font-bold mb-1">الحالة بعد الصيانة</label>
-                <input
-                  list="condition-list"
+                <DeviceConditionSelect
                   value={statusAfter}
-                  onChange={(e) => setStatusAfter(e.target.value)}
+                  onChange={setStatusAfter}
+                  required
                   className="w-full px-3 py-2 rounded-xl text-xs sm:text-sm theme-input"
                 />
               </div>

@@ -12,8 +12,10 @@ import {
 import { toast } from 'sonner';
 import { useAppStore } from '../../store/useAppStore';
 import type { Device } from '../../types';
-import { normalizeDevice } from '../../utils/devices';
-import { parseExcelFile } from '../../utils/export';
+import { DEVICE_CONDITION_OPTIONS, normalizeDevice, toDeviceCondition } from '../../utils/devices.ts';
+import { parseExcelFile } from '../../utils/export.ts';
+import { getManufacturerCountry } from '../../utils/manufacturers.ts';
+import { DeviceConditionSelect } from '../DeviceConditionSelect.tsx';
 import { DevicePhotosField } from '../DevicePhotosField';
 import { PageIntro } from '../PageIntro';
 import {
@@ -74,7 +76,14 @@ export function InputTab() {
   }, [selectedSnapshotId, cloudSnapshots, snapshotDevices]);
 
   const setField = (key: keyof Device, value: string) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      if (key === 'brand') {
+        const country = getManufacturerCountry(value);
+        if (country) next.originCountry = country;
+      }
+      return next;
+    });
     if (key === 'department' || key === 'deviceName' || key === 'brand' || key === 'model') {
       setDismissedSuggestions(false);
     }
@@ -140,9 +149,9 @@ export function InputTab() {
       deviceName: s.deviceName || prev.deviceName,
       brand: s.brand || prev.brand,
       model: s.model || prev.model,
-      originCountry: s.originCountry || prev.originCountry,
+      originCountry: getManufacturerCountry(s.brand) || s.originCountry || prev.originCountry,
       maintenanceContract: s.maintenanceContract || prev.maintenanceContract,
-      condition: prev.condition.trim() ? prev.condition : s.condition,
+      condition: prev.condition.trim() ? prev.condition : toDeviceCondition(s.condition),
     }));
     setDismissedSuggestions(true);
     toast.success('تم إكمال بيانات الجهاز من الاقتراح');
@@ -155,8 +164,12 @@ export function InputTab() {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!form.department.trim() || !form.deviceName.trim() || !form.condition.trim()) {
+    if (!form.department.trim() || !form.deviceName.trim()) {
       toast.error('يرجى ملء الحقول المطلوبة');
+      return;
+    }
+    if (!DEVICE_CONDITION_OPTIONS.some((condition) => condition === form.condition)) {
+      toast.error('اختر حالة الجهاز: يعمل أو معطل');
       return;
     }
     addDevice({
@@ -392,11 +405,9 @@ export function InputTab() {
               <label className="block text-xs font-bold mb-1.5">
                 ⚡ {fieldNames.condition} <span className="text-rose-500">*</span>
               </label>
-              <input
-                list="condition-list"
+              <DeviceConditionSelect
                 value={form.condition}
-                onChange={(e) => setField('condition', e.target.value)}
-                placeholder="مثال: تعمل، لا تعمل، تحت الصيانة"
+                onChange={(value) => setField('condition', value)}
                 required
                 className="w-full px-3.5 py-2.5 rounded-xl text-sm theme-input"
               />
@@ -418,6 +429,9 @@ export function InputTab() {
                 placeholder="الماركة أو الشركة المصنعة"
                 className="w-full px-3.5 py-2.5 rounded-xl text-sm theme-input"
               />
+              <p className="text-[11px] mt-1" style={{ color: 'var(--text-light)' }}>
+                اختيار شركة معروفة يملأ بلد المنشأ تلقائياً، ويمكنك تغييره.
+              </p>
             </div>
 
             <div>
