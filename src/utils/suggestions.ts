@@ -14,6 +14,8 @@ export interface DeviceTemplateSuggestion {
   source: 'active' | 'snapshot' | 'both';
 }
 
+export type SuggestionSourceFilter = 'all' | 'snapshots' | 'active';
+
 export function getUniqueFieldValues(
   activeDevices: Device[],
   snapshotDevices: Device[],
@@ -50,22 +52,29 @@ export function getDeviceSuggestions(
   activeDevices: Device[],
   snapshotDevices: Device[],
   query: { deviceName?: string; brand?: string; model?: string; department?: string },
-  limit = 8
+  options: { limit?: number; sourceFilter?: SuggestionSourceFilter; includeWhenEmpty?: boolean } = {}
 ): DeviceTemplateSuggestion[] {
+  const limit = options.limit ?? 10;
+  const sourceFilter = options.sourceFilter ?? 'all';
+  const includeWhenEmpty = options.includeWhenEmpty ?? false;
+
+  const qDept = (query.department || '').trim().toLowerCase();
   const qName = (query.deviceName || '').trim().toLowerCase();
   const qBrand = (query.brand || '').trim().toLowerCase();
   const qModel = (query.model || '').trim().toLowerCase();
 
-  if (!qName && !qBrand && !qModel) return [];
+  if (!includeWhenEmpty && !qDept && !qName && !qBrand && !qModel) return [];
 
   const map = new Map<string, DeviceTemplateSuggestion>();
 
   const addRecord = (d: Device, isSnapshot: boolean) => {
+    const dDept = (d.department || '').trim();
     const dName = (d.deviceName || '').trim();
     const dBrand = (d.brand || '').trim();
     const dModel = (d.model || '').trim();
     if (!dName && !dBrand && !dModel) return;
 
+    if (qDept && !dDept.toLowerCase().includes(qDept)) return;
     if (qName && !dName.toLowerCase().includes(qName)) return;
     if (qBrand && !dBrand.toLowerCase().includes(qBrand)) return;
     if (qModel && !dModel.toLowerCase().includes(qModel)) return;
@@ -96,7 +105,7 @@ export function getDeviceSuggestions(
         originCountry: (d.originCountry || '').trim(),
         maintenanceContract: (d.maintenanceContract || 'لا يوجد').trim() || 'لا يوجد',
         condition: (d.condition || '').trim(),
-        department: (d.department || '').trim(),
+        department: dDept,
         activeCount: isSnapshot ? 0 : 1,
         snapshotCount: isSnapshot ? 1 : 0,
         source: isSnapshot ? 'snapshot' : 'active',
@@ -104,8 +113,12 @@ export function getDeviceSuggestions(
     }
   };
 
-  for (const d of activeDevices) addRecord(d, false);
-  for (const d of snapshotDevices) addRecord(d, true);
+  if (sourceFilter !== 'snapshots') {
+    for (const d of activeDevices) addRecord(d, false);
+  }
+  if (sourceFilter !== 'active') {
+    for (const d of snapshotDevices) addRecord(d, true);
+  }
 
   return Array.from(map.values())
     .sort((a, b) => {

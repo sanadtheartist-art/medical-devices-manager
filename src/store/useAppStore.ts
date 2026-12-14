@@ -139,7 +139,7 @@ interface AppStoreState extends PersistedPayload {
   setAuthState: (userEmail: string | null, authChecking?: boolean) => void;
   setLocalMode: (enabled: boolean) => void;
   setSyncStatus: (text: string, type: SyncStatusType) => void;
-  loadCloudSnapshots: () => Promise<void>;
+  loadCloudSnapshots: () => Promise<{ snapshotCount: number; deviceCount: number; error?: string }>;
 
   addDevice: (device: Device) => void;
   updateDevice: (index: number, device: Device) => void;
@@ -242,7 +242,9 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     set({ syncStatusText, syncStatusType }),
 
   loadCloudSnapshots: async () => {
-    if (!get().isAuthenticated) return;
+    if (!get().isAuthenticated) {
+      return { snapshotCount: 0, deviceCount: get().snapshotDevices.length, error: 'يلزم تسجيل الدخول إلى Firebase أولاً' };
+    }
     set({ snapshotsLoading: true, snapshotsError: '' });
     try {
       const list = await fetchCloudSnapshots();
@@ -254,12 +256,15 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         snapshotsLoading: false,
         snapshotsError: '',
       });
+      return { snapshotCount: list.length, deviceCount: extracted.length };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'خطأ غير معروف';
+      const errMsg = 'فشل تحميل اللقطات: ' + msg;
       set({
         snapshotsLoading: false,
-        snapshotsError: 'فشل تحميل القائمة: تأكد من تفعيل الفهرسة (Indexes) في Firebase. ' + msg,
+        snapshotsError: errMsg,
       });
+      return { snapshotCount: 0, deviceCount: get().snapshotDevices.length, error: errMsg };
     }
   },
 

@@ -123,20 +123,53 @@ export async function createCloudSnapshot(name: string, payload: PersistedPayloa
   });
 }
 
+function parseSnapshotDoc(id: string, raw: Record<string, unknown>): CloudSnapshot {
+  let parsedData: Partial<PersistedPayload> = {};
+  if (typeof raw.data === 'string') {
+    try {
+      parsedData = JSON.parse(raw.data) as Partial<PersistedPayload>;
+    } catch {
+      parsedData = {};
+    }
+  } else if (raw.data && typeof raw.data === 'object') {
+    parsedData = raw.data as Partial<PersistedPayload>;
+  }
+
+  const devices = Array.isArray(parsedData.devices)
+    ? parsedData.devices
+    : Array.isArray(raw.devices)
+    ? (raw.devices as PersistedPayload['devices'])
+    : [];
+
+  return {
+    id,
+    name: (raw.name as string) || 'نسخة بدون اسم',
+    date: (raw.date as string) || 'تاريخ غير معروف',
+    deviceCount: (raw.deviceCount as number) || devices.length,
+    data: {
+      devices,
+      history: parsedData.history || [],
+      facilityName: parsedData.facilityName || '',
+      logoUrl: parsedData.logoUrl || '',
+      fieldNames: parsedData.fieldNames as PersistedPayload['fieldNames'],
+      printSettings: parsedData.printSettings as PersistedPayload['printSettings'],
+    },
+  };
+}
+
 export async function fetchCloudSnapshots(): Promise<CloudSnapshot[]> {
   const { db } = ensureFirebase();
-  const q = query(collection(db, 'medicalAppBackups'), orderBy('timestamp', 'desc'), limit(20));
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => {
-    const raw = d.data();
-    return {
-      id: d.id,
-      name: (raw.name as string) || 'نسخة بدون اسم',
-      date: (raw.date as string) || 'تاريخ غير معروف',
-      deviceCount: (raw.deviceCount as number) || 0,
-      data: raw.data as PersistedPayload,
-    };
-  });
+  try {
+    const q = query(collection(db, 'medicalAppBackups'), orderBy('timestamp', 'desc'), limit(50));
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      return snap.docs.map((d) => parseSnapshotDoc(d.id, d.data() as Record<string, unknown>));
+    }
+  } catch (err) {
+    console.warn('Ordered snapshot query failed, falling back to full collection read:', err);
+  }
+  const fallbackSnap = await getDocs(collection(db, 'medicalAppBackups'));
+  return fallbackSnap.docs.map((d) => parseSnapshotDoc(d.id, d.data() as Record<string, unknown>));
 }
 
 export async function getCloudSnapshotById(id: string): Promise<PersistedPayload> {
