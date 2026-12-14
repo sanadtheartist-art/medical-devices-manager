@@ -1,6 +1,13 @@
 import * as XLSX from 'xlsx';
-import type { Device, FieldNames, PrintSettings } from '../types';
-import { adjustColor, escapeHtml, isBadCondition, isGoodCondition, normalizeCondition } from './devices';
+import type { Device, FieldNames, LabelSettings, PrintSettings } from '../types';
+import {
+  DEFAULT_LABEL_SETTINGS,
+  adjustColor,
+  escapeHtml,
+  isBadCondition,
+  isGoodCondition,
+  normalizeCondition,
+} from './devices';
 
 export function parseExcelFile(file: File): Promise<{ devices: Device[]; sheetName: string }> {
   return new Promise((resolve, reject) => {
@@ -281,15 +288,38 @@ export function printLabelsWindow(
   devices: Device[],
   fn: FieldNames,
   ps: PrintSettings,
-  facilityName: string
+  facilityName: string,
+  ls: LabelSettings = DEFAULT_LABEL_SETTINGS,
+  logoUrl = ''
 ): boolean {
   const facility = ps.headerText || facilityName;
-  const pColor = ps.primaryColor || '#667eea';
+  const pColor = ls.accentColor || ps.primaryColor || '#667eea';
   const pColorDark = adjustColor(pColor, -30);
+  const vf = ls.visibleFields;
+
+  const pageSizeCss =
+    ls.pageSize === 'Sticker100x50'
+      ? '100mm 50mm'
+      : ls.pageSize === 'Sticker80x40'
+      ? '80mm 40mm'
+      : `${ls.pageSize} ${ls.orientation}`;
+
+  const paddingPx = ls.density === 'compact' ? '7px 9px' : ls.density === 'spacious' ? '14px 16px' : '10px 12px';
+  const rowGapPx = ls.density === 'compact' ? '3px' : ls.density === 'spacious' ? '7px' : '5px';
+  const titleSize = Math.max(ls.fontSize + 2, 12);
+  const borderCss =
+    ls.borderStyle === 'none' || ls.borderWidth === 0
+      ? 'none'
+      : `${ls.borderWidth}px ${ls.borderStyle} ${ls.preset === 'minimal' ? '#cbd5e1' : pColor}`;
 
   const headerLogoHTML = ps.headerLogo
     ? `<img src="${ps.headerLogo}" style="max-height:40px;max-width:100px;object-fit:contain;margin-bottom:4px;border-radius:4px">`
     : '';
+  const miniLogoSrc = ps.headerLogo || logoUrl;
+  const miniLogoHTML =
+    ls.showLogoInLabel && miniLogoSrc
+      ? `<img src="${miniLogoSrc}" style="height:16px;width:16px;object-fit:contain;border-radius:3px">`
+      : '';
 
   const watermarkCSS =
     ps.showWatermark && ps.watermark
@@ -299,61 +329,145 @@ export function printLabelsWindow(
       : '';
 
   const cardsHtml = devices
-    .map(
-      (d) => `
-    <div class="device-label">
-      <div class="label-header">
-        <span class="label-title">${escapeHtml(d.deviceName || '—')}</span>
-        <span class="label-dept">${escapeHtml(d.department || '—')}</span>
-      </div>
-      <div class="label-field"><span class="lf-key">${escapeHtml(fn.brand)}:</span><span class="lf-val">${escapeHtml(d.brand || '—')}</span></div>
-      <div class="label-field"><span class="lf-key">${escapeHtml(fn.model)}:</span><span class="lf-val">${escapeHtml(d.model || '—')}</span></div>
-      <div class="label-field"><span class="lf-key">${escapeHtml(fn.serialNumber)}:</span><span class="lf-val">${escapeHtml(d.serialNumber || '—')}</span></div>
-      <div class="label-half">
-        <div class="label-field"><span class="lf-key">${escapeHtml(fn.originCountry)}:</span><span class="lf-val">${escapeHtml(d.originCountry || '—')}</span></div>
-        <div class="label-field"><span class="lf-key">${escapeHtml(fn.supplyDate)}:</span><span class="lf-val">${escapeHtml(d.supplyDate || '—')}</span></div>
-      </div>
-      <div class="label-field"><span class="lf-key">${escapeHtml(fn.maintenanceContract)}:</span><span class="lf-val">${escapeHtml(d.maintenanceContract || 'لا يوجد')}</span></div>
-      <div class="label-field"><span class="lf-key">${escapeHtml(fn.condition)}:</span><span class="lf-val">${escapeHtml(d.condition || '—')}</span></div>
-      ${
-        d.notes && d.notes !== '-'
-          ? `<div class="label-field"><span class="lf-key">${escapeHtml(fn.notes)}:</span><span class="lf-val">${escapeHtml(d.notes)}</span></div>`
-          : ''
+    .map((d, idx) => {
+      const condGood = isGoodCondition(d.condition);
+      const condBad = isBadCondition(d.condition);
+      const condBg = condGood ? '#dcfce7' : condBad ? '#ffe4e6' : '#fef3c7';
+      const condFg = condGood ? '#166534' : condBad ? '#9f1239' : '#92400e';
+
+      const facilityBar =
+        ls.showFacilityInLabel || ls.showLogoInLabel || ls.customBadgeText
+          ? `<div class="label-facility">
+              <div class="lf-brand">${miniLogoHTML}${
+              ls.showFacilityInLabel ? `<span>${escapeHtml(facility)}</span>` : ''
+            }</div>
+              ${ls.customBadgeText ? `<span class="lf-tag">${escapeHtml(ls.customBadgeText)}</span>` : ''}
+            </div>`
+          : '';
+
+      const indexPrefix = vf.indexNumber ? `<span class="label-num">#${idx + 1}</span> ` : '';
+      const deptPill = vf.department
+        ? `<span class="label-dept">${escapeHtml(d.department || '—')}</span>`
+        : '';
+
+      const serialHtml = vf.serialNumber
+        ? ls.highlightSerial
+          ? `<div class="serial-box"><span class="sb-key">${escapeHtml(fn.serialNumber)}:</span><span class="sb-val">${escapeHtml(d.serialNumber || '—')}</span></div>`
+          : `<div class="label-field"><span class="lf-key">${escapeHtml(fn.serialNumber)}:</span><span class="lf-val">${escapeHtml(d.serialNumber || '—')}</span></div>`
+        : '';
+
+      const halfFields: string[] = [];
+      if (vf.originCountry) {
+        halfFields.push(
+          `<div class="label-field"><span class="lf-key">${escapeHtml(fn.originCountry)}:</span><span class="lf-val">${escapeHtml(d.originCountry || '—')}</span></div>`
+        );
       }
-    </div>`
-    )
+      if (vf.supplyDate) {
+        halfFields.push(
+          `<div class="label-field"><span class="lf-key">${escapeHtml(fn.supplyDate)}:</span><span class="lf-val">${escapeHtml(d.supplyDate || '—')}</span></div>`
+        );
+      }
+
+      const conditionHtml = vf.condition
+        ? ls.showConditionBadge
+          ? `<div class="label-field"><span class="lf-key">${escapeHtml(fn.condition)}:</span><span class="cond-pill" style="background:${condBg};color:${condFg}">${escapeHtml(d.condition || '—')}</span></div>`
+          : `<div class="label-field"><span class="lf-key">${escapeHtml(fn.condition)}:</span><span class="lf-val">${escapeHtml(d.condition || '—')}</span></div>`
+        : '';
+
+      return `
+    <div class="device-label preset-${ls.preset}">
+      ${facilityBar}
+      <div class="label-header">
+        <span class="label-title">${indexPrefix}${escapeHtml(d.deviceName || '—')}</span>
+        ${deptPill}
+      </div>
+      <div class="label-body">
+        ${vf.brand ? `<div class="label-field"><span class="lf-key">${escapeHtml(fn.brand)}:</span><span class="lf-val">${escapeHtml(d.brand || '—')}</span></div>` : ''}
+        ${vf.model ? `<div class="label-field"><span class="lf-key">${escapeHtml(fn.model)}:</span><span class="lf-val">${escapeHtml(d.model || '—')}</span></div>` : ''}
+        ${serialHtml}
+        ${halfFields.length ? `<div class="${halfFields.length === 2 ? 'label-half' : ''}">${halfFields.join('')}</div>` : ''}
+        ${vf.maintenanceContract ? `<div class="label-field"><span class="lf-key">${escapeHtml(fn.maintenanceContract)}:</span><span class="lf-val">${escapeHtml(d.maintenanceContract || 'لا يوجد')}</span></div>` : ''}
+        ${conditionHtml}
+        ${vf.notes && d.notes && d.notes !== '-' ? `<div class="label-field"><span class="lf-key">${escapeHtml(fn.notes)}:</span><span class="lf-val">${escapeHtml(d.notes)}</span></div>` : ''}
+      </div>
+    </div>`;
+    })
     .join('');
+
+  const stripeCSS =
+    ls.showAccentStripe && ls.preset === 'classic'
+      ? `.device-label::before{content:'';position:absolute;top:0;right:0;width:5px;height:100%;background:linear-gradient(180deg,${pColor},${pColorDark})}
+         .label-facility,.label-header,.label-body{padding-right:8px}`
+      : '';
 
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head>
     <meta charset="UTF-8"><title>ملصقات الأجهزة</title>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     <style>
       *{margin:0;padding:0;box-sizing:border-box}
-      body{font-family:'Cairo',sans-serif;direction:rtl;padding:16px;background:#fff;color:#1e293b}
-      .print-header{text-align:center;margin-bottom:14px;padding:12px;background:linear-gradient(135deg,${pColor},${pColorDark});color:#fff;border-radius:8px;position:relative;z-index:1}
+      body{font-family:'Cairo',sans-serif;direction:rtl;padding:${ls.marginMm}mm;background:#fff;color:#1e293b}
+      .print-header{text-align:center;margin-bottom:12px;padding:10px 14px;background:linear-gradient(135deg,${pColor},${pColorDark});color:#fff;border-radius:8px;position:relative;z-index:1}
       .print-header h2{font-size:16px;font-weight:800}
-      .print-footer{text-align:center;margin-top:14px;font-size:10px;color:#718096;border-top:1px solid #e2e8f0;padding-top:8px;position:relative;z-index:1}
-      .labels-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;position:relative;z-index:1}
-      .device-label{border:2px solid ${pColor};border-radius:10px;padding:12px;position:relative;overflow:hidden;page-break-inside:avoid;background:#fff}
-      .device-label::before{content:'';position:absolute;top:0;right:0;width:5px;height:100%;background:linear-gradient(180deg,${pColor},${pColorDark})}
-      .label-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;padding-right:8px}
-      .label-title{font-size:13px;font-weight:800}
-      .label-dept{font-size:10px;color:#fff;background:${pColor};padding:2px 8px;border-radius:20px;font-weight:700}
-      .label-field{display:flex;gap:4px;margin-bottom:5px;font-size:11px;padding-right:8px}
-      .lf-key{color:#718096;font-weight:600;min-width:70px;flex-shrink:0}
-      .lf-val{color:#2d3748;font-weight:700}
+      .print-footer{text-align:center;margin-top:12px;font-size:10px;color:#718096;border-top:1px solid #e2e8f0;padding-top:8px;position:relative;z-index:1}
+      .labels-grid{display:grid;grid-template-columns:repeat(${ls.columns},1fr);gap:${ls.gapMm}mm;position:relative;z-index:1}
+      .device-label{border:${borderCss};border-radius:${ls.borderRadius}px;padding:${paddingPx};position:relative;overflow:hidden;page-break-inside:avoid;break-inside:avoid;background:#fff}
+      ${stripeCSS}
+      .label-facility{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;padding-bottom:4px;border-bottom:1px dashed #e2e8f0;font-size:${Math.max(ls.fontSize - 2, 8)}px;color:#475569;font-weight:700}
+      .lf-brand{display:flex;align-items:center;gap:4px}
+      .lf-tag{background:${pColor}18;color:${pColor};padding:1px 6px;border-radius:999px;font-weight:800}
+      .label-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+      .label-title{font-size:${titleSize}px;font-weight:800;line-height:1.25}
+      .label-num{font-size:${Math.max(ls.fontSize - 1, 9)}px;color:${pColor};font-weight:900}
+      .label-dept{font-size:${Math.max(ls.fontSize - 2, 9)}px;color:#fff;background:${pColor};padding:2px 8px;border-radius:20px;font-weight:700;white-space:nowrap}
+      .label-body{display:flex;flex-direction:column;gap:${rowGapPx}}
+      .label-field{display:flex;align-items:baseline;gap:4px;font-size:${ls.fontSize}px;line-height:1.35}
+      .lf-key{color:#64748b;font-weight:600;min-width:64px;flex-shrink:0}
+      .lf-val{color:#1e293b;font-weight:700;word-break:break-word}
       .label-half{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+      .serial-box{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:6px;padding:3px 7px;font-size:${ls.fontSize}px}
+      .sb-key{color:#64748b;font-weight:700}
+      .sb-val{font-family:monospace;font-weight:800;letter-spacing:0.5px;color:#0f172a}
+      .cond-pill{display:inline-block;padding:1px 7px;border-radius:999px;font-weight:800;font-size:${Math.max(ls.fontSize - 1, 9)}px}
+
+      /* Preset: Modern Header Band */
+      .device-label.preset-modern{padding:0}
+      .device-label.preset-modern .label-facility{padding:5px 10px;margin-bottom:0;background:#f8fafc}
+      .device-label.preset-modern .label-header{background:linear-gradient(135deg,${pColor},${pColorDark});color:#fff;padding:7px 10px;margin-bottom:0}
+      .device-label.preset-modern .label-num{color:#fff}
+      .device-label.preset-modern .label-dept{background:rgba(255,255,255,0.22);color:#fff}
+      .device-label.preset-modern .label-body{padding:${paddingPx}}
+
+      /* Preset: Official Hospital Stamp */
+      .device-label.preset-official{background:#fcfcfd}
+      .device-label.preset-official .label-header{border-bottom:2px solid ${pColor};padding-bottom:5px}
+
+      /* Preset: Minimal / Thermal */
+      .device-label.preset-minimal{background:#fff}
+      .device-label.preset-minimal .label-dept{background:#e2e8f0;color:#0f172a}
+      .device-label.preset-minimal .label-header{border-bottom:1px solid #cbd5e1;padding-bottom:4px}
+
       ${watermarkCSS}
-      @media print{@page{margin:1cm}}
+      @media print{
+        @page{size:${pageSizeCss};margin:${ls.marginMm}mm}
+        body{padding:0}
+      }
     </style></head><body>
     ${ps.showWatermark && ps.watermark ? `<div class="watermark"><img src="${ps.watermark}" alt=""></div>` : ''}
-    <div class="print-header">
-      ${headerLogoHTML}
-      <h2>${escapeHtml(facility)}</h2>
-      ${ps.headerSubtitle ? `<div style="font-size:12px;opacity:0.9">${escapeHtml(ps.headerSubtitle)}</div>` : ''}
-    </div>
+    ${
+      ls.showPageHeader
+        ? `<div class="print-header">
+            ${headerLogoHTML}
+            <h2>${escapeHtml(facility)}</h2>
+            ${ps.headerSubtitle ? `<div style="font-size:12px;opacity:0.9">${escapeHtml(ps.headerSubtitle)}</div>` : ''}
+          </div>`
+        : ''
+    }
     <div class="labels-grid">${cardsHtml}</div>
-    <div class="print-footer">${escapeHtml(ps.footerText || 'DESIGNED BY : MAHMOUD SANAD')}</div>
+    ${
+      ls.showPageFooter
+        ? `<div class="print-footer">${escapeHtml(ps.footerText || 'DESIGNED BY : MAHMOUD SANAD')}</div>`
+        : ''
+    }
     <script>window.onload=()=>window.print()</script></body></html>`;
 
   const win = window.open('', '_blank');

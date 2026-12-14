@@ -10,6 +10,7 @@ import type {
   Device,
   FieldNames,
   HistoryEntry,
+  LabelSettings,
   PersistedPayload,
   PrintSettings,
   SyncStatusType,
@@ -19,6 +20,7 @@ import type {
 import {
   DEFAULT_CLOUDINARY_SETTINGS,
   DEFAULT_FIELD_NAMES,
+  DEFAULT_LABEL_SETTINGS,
   DEFAULT_PRINT_SETTINGS,
   THEMES,
   normalizeDevice,
@@ -94,6 +96,17 @@ function resolveCloudinarySettings(incoming?: Partial<CloudinarySettings>): Clou
   };
 }
 
+function resolveLabelSettings(incoming?: Partial<LabelSettings>): LabelSettings {
+  return {
+    ...DEFAULT_LABEL_SETTINGS,
+    ...(incoming || {}),
+    visibleFields: {
+      ...DEFAULT_LABEL_SETTINGS.visibleFields,
+      ...(incoming?.visibleFields || {}),
+    },
+  };
+}
+
 function loadInitialPayload(): PersistedPayload {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -107,6 +120,7 @@ function loadInitialPayload(): PersistedPayload {
         fieldNames: { ...DEFAULT_FIELD_NAMES, ...(data.fieldNames || {}) },
         printSettings: { ...DEFAULT_PRINT_SETTINGS, ...(data.printSettings || {}) },
         cloudinarySettings: resolveCloudinarySettings(data.cloudinarySettings),
+        labelSettings: resolveLabelSettings(data.labelSettings),
       };
     }
   } catch (e) {
@@ -120,6 +134,7 @@ function loadInitialPayload(): PersistedPayload {
     fieldNames: { ...DEFAULT_FIELD_NAMES },
     printSettings: { ...DEFAULT_PRINT_SETTINGS },
     cloudinarySettings: { ...DEFAULT_CLOUDINARY_SETTINGS },
+    labelSettings: { ...DEFAULT_LABEL_SETTINGS },
   };
 }
 
@@ -178,6 +193,8 @@ interface AppStoreState extends PersistedPayload {
   updatePrintSettings: (patch: Partial<PrintSettings>) => void;
   updateFieldNames: (fieldNames: FieldNames) => void;
   updateCloudinarySettings: (patch: Partial<CloudinarySettings>) => void;
+  updateLabelSettings: (patch: Partial<LabelSettings>) => void;
+  resetLabelSettings: () => void;
 
   applyRemotePayload: (data: Partial<PersistedPayload>) => void;
   restoreFullPayload: (payload: PersistedPayload) => Promise<boolean>;
@@ -218,6 +235,7 @@ function buildPayload(s: AppStoreState, overrides: Partial<PersistedPayload> = {
     fieldNames: overrides.fieldNames ?? s.fieldNames,
     printSettings: overrides.printSettings ?? s.printSettings,
     cloudinarySettings: overrides.cloudinarySettings ?? s.cloudinarySettings,
+    labelSettings: overrides.labelSettings ?? s.labelSettings,
   };
 }
 
@@ -527,6 +545,34 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     void get().syncNowToFirebase();
   },
 
+  updateLabelSettings: (patch) => {
+    set((s) => {
+      const current = s.labelSettings || DEFAULT_LABEL_SETTINGS;
+      const next = buildPayload(s, {
+        labelSettings: {
+          ...current,
+          ...patch,
+          visibleFields: {
+            ...current.visibleFields,
+            ...(patch.visibleFields || {}),
+          },
+        },
+      });
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
+  resetLabelSettings: () => {
+    set((s) => {
+      const next = buildPayload(s, { labelSettings: { ...DEFAULT_LABEL_SETTINGS } });
+      persistLocal(next);
+      return next;
+    });
+    void get().syncNowToFirebase();
+  },
+
   applyRemotePayload: (data) => {
     set((s) => {
       const next: PersistedPayload = {
@@ -541,6 +587,9 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         cloudinarySettings: data.cloudinarySettings
           ? resolveCloudinarySettings(data.cloudinarySettings)
           : s.cloudinarySettings,
+        labelSettings: data.labelSettings
+          ? resolveLabelSettings(data.labelSettings)
+          : s.labelSettings,
       };
       persistLocal(next);
       return next;
@@ -558,6 +607,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       cloudinarySettings: resolveCloudinarySettings(
         payload.cloudinarySettings || get().cloudinarySettings
       ),
+      labelSettings: resolveLabelSettings(payload.labelSettings || get().labelSettings),
     };
     persistLocal(normalized);
     set(normalized);
@@ -579,6 +629,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         fieldNames: state.fieldNames,
         printSettings: state.printSettings,
         cloudinarySettings: state.cloudinarySettings,
+        labelSettings: state.labelSettings,
       });
       set({ syncStatusText: 'تمت المزامنة', syncStatusType: 'active' });
       return true;

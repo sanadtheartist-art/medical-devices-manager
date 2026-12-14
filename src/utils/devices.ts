@@ -1,4 +1,11 @@
-import type { CloudinarySettings, Device, FieldNames, PrintSettings, ThemeName } from '../types';
+import type {
+  CloudinarySettings,
+  Device,
+  FieldNames,
+  LabelSettings,
+  PrintSettings,
+  ThemeName,
+} from '../types';
 
 export const THEMES: ThemeName[] = [
   'light',
@@ -82,6 +89,41 @@ export const DEFAULT_CLOUDINARY_SETTINGS: CloudinarySettings = {
   cloudName: import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'daajmgl8b',
   uploadPreset: import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'chat_unsigned',
   folder: import.meta.env.VITE_CLOUDINARY_FOLDER || 'medical-devices',
+};
+
+export const DEFAULT_LABEL_SETTINGS: LabelSettings = {
+  preset: 'classic',
+  accentColor: '#667eea',
+  columns: 3,
+  density: 'normal',
+  fontSize: 11,
+  borderRadius: 10,
+  borderStyle: 'solid',
+  borderWidth: 2,
+  gapMm: 4,
+  marginMm: 8,
+  pageSize: 'A4',
+  orientation: 'portrait',
+  showAccentStripe: true,
+  showPageHeader: true,
+  showPageFooter: true,
+  showFacilityInLabel: false,
+  showLogoInLabel: false,
+  highlightSerial: false,
+  showConditionBadge: false,
+  customBadgeText: '',
+  visibleFields: {
+    indexNumber: false,
+    department: true,
+    brand: true,
+    model: true,
+    serialNumber: true,
+    originCountry: true,
+    supplyDate: true,
+    maintenanceContract: true,
+    condition: true,
+    notes: true,
+  },
 };
 
 export function normalizeDevice(d: Partial<Device>): Device {

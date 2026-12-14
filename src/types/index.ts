@@ -25,6 +25,49 @@ export interface CloudinarySettings {
   folder: string;
 }
 
+export type LabelPreset = 'classic' | 'modern' | 'official' | 'minimal';
+export type LabelDensity = 'compact' | 'normal' | 'spacious';
+export type LabelPaperSize = 'A4' | 'Letter' | 'Sticker100x50' | 'Sticker80x40';
+export type LabelOrientation = 'portrait' | 'landscape';
+export type LabelBorderStyle = 'solid' | 'dashed' | 'double' | 'none';
+
+export interface LabelVisibleFields {
+  indexNumber: boolean;
+  department: boolean;
+  brand: boolean;
+  model: boolean;
+  serialNumber: boolean;
+  originCountry: boolean;
+  supplyDate: boolean;
+  maintenanceContract: boolean;
+  condition: boolean;
+  notes: boolean;
+}
+
+export interface LabelSettings {
+  preset: LabelPreset;
+  accentColor: string;
+  columns: 1 | 2 | 3 | 4;
+  density: LabelDensity;
+  fontSize: number;
+  borderRadius: number;
+  borderStyle: LabelBorderStyle;
+  borderWidth: number;
+  gapMm: number;
+  marginMm: number;
+  pageSize: LabelPaperSize;
+  orientation: LabelOrientation;
+  showAccentStripe: boolean;
+  showPageHeader: boolean;
+  showPageFooter: boolean;
+  showFacilityInLabel: boolean;
+  showLogoInLabel: boolean;
+  highlightSerial: boolean;
+  showConditionBadge: boolean;
+  customBadgeText: string;
+  visibleFields: LabelVisibleFields;
+}
+
 export interface HistoryEntry {
   action: 'add' | 'edit' | 'delete' | 'import' | string;
   icon: string;
@@ -44,13 +87,6 @@ export interface FieldNames {
   maintenanceContract: string;
   condition: string;
   notes: string;
-  photos?: string[];
-}
-
-export interface CloudinarySettings {
-  cloudName: string;
-  uploadPreset: string;
-  folder: string;
 }
 
 export interface PrintSettings {
@@ -76,6 +112,7 @@ export interface PersistedPayload {
   fieldNames: FieldNames;
   printSettings: PrintSettings;
   cloudinarySettings?: CloudinarySettings;
+  labelSettings?: LabelSettings;
 }
 
 export interface CloudSnapshot {

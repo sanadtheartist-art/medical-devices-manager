@@ -1,17 +1,54 @@
 import { useMemo, useState } from 'react';
-import { MagnifyingGlass, Printer } from '@phosphor-icons/react';
+import {
+  ArrowCounterClockwise,
+  CheckSquare,
+  MagnifyingGlass,
+  PaintBrush,
+  Printer,
+  SlidersHorizontal,
+  Square,
+} from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { useAppStore } from '../../store/useAppStore';
+import type {
+  LabelBorderStyle,
+  LabelDensity,
+  LabelOrientation,
+  LabelPaperSize,
+  LabelPreset,
+  LabelVisibleFields,
+} from '../../types';
+import {
+  DEFAULT_LABEL_SETTINGS,
+  adjustColor,
+  isBadCondition,
+  isGoodCondition,
+} from '../../utils/devices';
 import { printLabelsWindow } from '../../utils/export';
+
+const COLOR_SWATCHES = ['#667eea', '#059669', '#0284c7', '#e11d48', '#d97706', '#1e293b'];
+
+const PRESETS: { id: LabelPreset; label: string; desc: string }[] = [
+  { id: 'classic', label: 'كلاسيكي', desc: 'شريط جانبي ملون' },
+  { id: 'modern', label: 'شريط علوي', desc: 'ترويسة ملونة كاملة' },
+  { id: 'official', label: 'رسمي', desc: 'إطار مؤسسي واضح' },
+  { id: 'minimal', label: 'حراري / بسيط', desc: 'مناسب للطباعة الحرارية' },
+];
 
 export function LabelsTab() {
   const devices = useAppStore((s) => s.devices);
   const fieldNames = useAppStore((s) => s.fieldNames);
   const printSettings = useAppStore((s) => s.printSettings);
   const facilityName = useAppStore((s) => s.facilityName);
+  const logoUrl = useAppStore((s) => s.logoUrl);
+  const ls = useAppStore((s) => s.labelSettings) ?? DEFAULT_LABEL_SETTINGS;
+  const updateLabelSettings = useAppStore((s) => s.updateLabelSettings);
+  const resetLabelSettings = useAppStore((s) => s.resetLabelSettings);
 
   const [search, setSearch] = useState('');
   const [dept, setDept] = useState('');
+  const [studioOpen, setStudioOpen] = useState(true);
+  const [selectedSet, setSelectedSet] = useState<Set<number>>(() => new Set());
 
   const departments = useMemo(
     () =>
@@ -21,107 +58,745 @@ export function LabelsTab() {
     [devices]
   );
 
-  const filteredLabels = useMemo(() => {
+  const filteredIndexed = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return devices.filter(
-      (d) =>
-        (!q || Object.values(d).join(' ').toLowerCase().includes(q)) &&
-        (!dept || d.department === dept)
-    );
+    return devices
+      .map((d, idx) => ({ device: d, absIndex: idx }))
+      .filter(
+        ({ device: d }) =>
+          (!q || Object.values(d).join(' ').toLowerCase().includes(q)) &&
+          (!dept || d.department === dept)
+      );
   }, [devices, search, dept]);
 
+  const selectedFiltered = useMemo(
+    () => filteredIndexed.filter((item) => selectedSet.has(item.absIndex)),
+    [filteredIndexed, selectedSet]
+  );
+
+  const devicesToPrint = useMemo(
+    () =>
+      (selectedFiltered.length > 0 ? selectedFiltered : filteredIndexed).map(
+        (item) => item.device
+      ),
+    [selectedFiltered, filteredIndexed]
+  );
+
+  const toggleSelect = (absIndex: number) => {
+    setSelectedSet((prev) => {
+      const next = new Set(prev);
+      if (next.has(absIndex)) next.delete(absIndex);
+      else next.add(absIndex);
+      return next;
+    });
+  };
+
+  const selectAllFiltered = () => {
+    setSelectedSet(new Set(filteredIndexed.map((item) => item.absIndex)));
+  };
+
+  const clearSelection = () => {
+    setSelectedSet(new Set());
+  };
+
   const handlePrint = () => {
-    if (!filteredLabels.length) {
+    if (!devicesToPrint.length) {
       toast.error('لا توجد ملصقات للطباعة');
       return;
     }
-    const ok = printLabelsWindow(filteredLabels, fieldNames, printSettings, facilityName);
-    if (ok) toast.success('تم فتح نافذة طباعة الملصقات');
+    const ok = printLabelsWindow(
+      devicesToPrint,
+      fieldNames,
+      printSettings,
+      facilityName,
+      ls,
+      logoUrl
+    );
+    if (ok) toast.success(`تم فتح نافذة الطباعة (${devicesToPrint.length} ملصق)`);
     else toast.error('يرجى السماح بالنوافذ المنبثقة');
   };
 
+  const toggleField = (key: keyof LabelVisibleFields) => {
+    updateLabelSettings({
+      visibleFields: {
+        ...ls.visibleFields,
+        [key]: !ls.visibleFields[key],
+      },
+    });
+  };
+
+  const pColor = ls.accentColor || '#667eea';
+  const pColorDark = adjustColor(pColor, -30);
+  const facilityDisplay = printSettings.headerText || facilityName;
+  const miniLogoSrc = printSettings.headerLogo || logoUrl;
+
+  const gridColsClass =
+    ls.columns === 1
+      ? 'grid-cols-1 max-w-md mx-auto'
+      : ls.columns === 2
+      ? 'grid-cols-1 sm:grid-cols-2'
+      : ls.columns === 4
+      ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+      : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
+
   return (
     <div className="space-y-4">
-      <div className="theme-card rounded-2xl p-4 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <MagnifyingGlass
-            size={15}
-            className="absolute right-3 top-1/2 -translate-y-1/2"
-            style={{ color: 'var(--text-light)' }}
-          />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="بحث في الملصقات..."
-            className="w-full pr-9 pl-3 py-2 rounded-xl text-sm theme-input"
-          />
+      {/* Top Bar */}
+      <div className="theme-card rounded-2xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[200px]">
+            <MagnifyingGlass
+              size={15}
+              className="absolute right-3 top-1/2 -translate-y-1/2"
+              style={{ color: 'var(--text-light)' }}
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="بحث في الملصقات..."
+              className="w-full pr-9 pl-3 py-2 rounded-xl text-sm theme-input"
+            />
+          </div>
+
+          <select
+            value={dept}
+            onChange={(e) => setDept(e.target.value)}
+            className="px-3 py-2 rounded-xl text-sm theme-input min-w-[170px]"
+          >
+            <option value="">-- كل الأقسام --</option>
+            {departments.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => setStudioOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer"
+            style={
+              studioOpen
+                ? {
+                    background: 'rgba(var(--primary-rgb), 0.16)',
+                    borderColor: 'var(--primary)',
+                    color: 'var(--primary)',
+                  }
+                : { borderColor: 'var(--border)', color: 'var(--text)' }
+            }
+          >
+            <SlidersHorizontal size={17} weight="bold" />
+            <span>{studioOpen ? 'إخفاء محرر التصميم' : 'تصميم وتنسيق الملصقات'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white cursor-pointer"
+            style={{ background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))' }}
+          >
+            <Printer size={17} weight="bold" />
+            <span>
+              {selectedFiltered.length > 0
+                ? `طباعة المحدد (${selectedFiltered.length})`
+                : `طباعة الكل (${filteredIndexed.length})`}
+            </span>
+          </button>
         </div>
 
-        <select
-          value={dept}
-          onChange={(e) => setDept(e.target.value)}
-          className="px-3 py-2 rounded-xl text-sm theme-input min-w-[170px]"
-        >
-          <option value="">-- كل الأقسام --</option>
-          {departments.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </select>
-
-        <button
-          type="button"
-          onClick={handlePrint}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white cursor-pointer"
-          style={{ background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))' }}
-        >
-          <Printer size={17} weight="bold" />
-          <span>طباعة الملصقات ({filteredLabels.length})</span>
-        </button>
+        {/* Selection Bar */}
+        {filteredIndexed.length > 0 && (
+          <div className="flex items-center justify-between gap-2 flex-wrap text-xs pt-1 border-t" style={{ borderColor: 'var(--border)' }}>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={selectAllFiltered}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold border cursor-pointer"
+                style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
+              >
+                <CheckSquare size={14} />
+                <span>تحديد الكل ({filteredIndexed.length})</span>
+              </button>
+              {selectedFiltered.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold border cursor-pointer"
+                  style={{ borderColor: 'var(--border)', color: 'var(--text-light)' }}
+                >
+                  <Square size={14} />
+                  <span>إلغاء التحديد</span>
+                </button>
+              )}
+            </div>
+            <span style={{ color: 'var(--text-light)' }}>
+              {selectedFiltered.length > 0
+                ? `سيتم طباعة ${selectedFiltered.length} ملصق محدد فقط`
+                : 'اضغط على أي ملصق لتحديده، أو اطبع جميع النتائج مباشرة'}
+            </span>
+          </div>
+        )}
       </div>
 
-      {filteredLabels.length === 0 ? (
+      {/* Label Studio Customizer Panel */}
+      {studioOpen && (
+        <div className="theme-card rounded-2xl p-5 space-y-5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h3 className="text-sm sm:text-base font-extrabold flex items-center gap-2">
+              <PaintBrush size={19} className="text-[var(--primary)]" weight="duotone" />
+              <span>استوديو تصميم وطباعة الملصقات (معاينة مباشرة)</span>
+            </h3>
+            <button
+              type="button"
+              onClick={() => {
+                resetLabelSettings();
+                toast.info('تمت استعادة الإعدادات الافتراضية للملصقات');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition hover:opacity-80 cursor-pointer"
+              style={{ borderColor: 'var(--border)', color: 'var(--text-light)' }}
+            >
+              <ArrowCounterClockwise size={14} />
+              <span>إعادة ضبط الافتراضي</span>
+            </button>
+          </div>
+
+          {/* Presets */}
+          <div>
+            <label className="block text-xs font-bold mb-2">🎨 القالب الجاهز</label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {PRESETS.map((p) => {
+                const active = ls.preset === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => updateLabelSettings({ preset: p.id })}
+                    className="text-right p-3 rounded-xl border transition cursor-pointer"
+                    style={
+                      active
+                        ? {
+                            borderColor: 'var(--primary)',
+                            background: 'rgba(var(--primary-rgb), 0.14)',
+                          }
+                        : { borderColor: 'var(--border)', background: 'var(--bg)' }
+                    }
+                  >
+                    <div className="text-xs font-extrabold">{p.label}</div>
+                    <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-light)' }}>
+                      {p.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Colors, Layout & Paper Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Accent Color */}
+            <div>
+              <label className="block text-xs font-bold mb-1.5">لون الملصق الأساسي</label>
+              <div className="flex items-center gap-2 flex-wrap">
+                <input
+                  type="color"
+                  value={pColor}
+                  onChange={(e) => updateLabelSettings({ accentColor: e.target.value })}
+                  className="w-9 h-9 rounded-lg border cursor-pointer bg-transparent"
+                  style={{ borderColor: 'var(--border)' }}
+                />
+                {COLOR_SWATCHES.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => updateLabelSettings({ accentColor: hex })}
+                    className={`w-6 h-6 rounded-full border-2 cursor-pointer transition ${
+                      pColor.toLowerCase() === hex ? 'scale-115 border-white' : 'border-transparent'
+                    }`}
+                    style={{ background: hex }}
+                    title={hex}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Columns */}
+            <div>
+              <label className="block text-xs font-bold mb-1.5">عدد الملصقات في الصف</label>
+              <div className="grid grid-cols-4 gap-1.5">
+                {([1, 2, 3, 4] as const).map((cols) => (
+                  <button
+                    key={cols}
+                    type="button"
+                    onClick={() => updateLabelSettings({ columns: cols })}
+                    className="py-1.5 rounded-lg text-xs font-extrabold border cursor-pointer"
+                    style={
+                      ls.columns === cols
+                        ? { background: 'var(--primary)', borderColor: 'var(--primary)', color: '#fff' }
+                        : { borderColor: 'var(--border)', background: 'var(--bg)' }
+                    }
+                  >
+                    {cols}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Density */}
+            <div>
+              <label className="block text-xs font-bold mb-1.5">حجم / كثافة الملصق</label>
+              <select
+                value={ls.density}
+                onChange={(e) => updateLabelSettings({ density: e.target.value as LabelDensity })}
+                className="w-full px-3 py-2 rounded-xl text-xs sm:text-sm theme-input"
+              >
+                <option value="compact">صغير (مكثف)</option>
+                <option value="normal">متوسط (قياسي)</option>
+                <option value="spacious">كبير (واسع)</option>
+              </select>
+            </div>
+
+            {/* Paper Size & Orientation */}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-bold mb-1.5">حجم الورق</label>
+                <select
+                  value={ls.pageSize}
+                  onChange={(e) =>
+                    updateLabelSettings({ pageSize: e.target.value as LabelPaperSize })
+                  }
+                  className="w-full px-2.5 py-2 rounded-xl text-xs theme-input"
+                >
+                  <option value="A4">A4</option>
+                  <option value="Letter">Letter</option>
+                  <option value="Sticker100x50">ملصق 100×50mm</option>
+                  <option value="Sticker80x40">ملصق 80×40mm</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1.5">الاتجاه</label>
+                <select
+                  value={ls.orientation}
+                  onChange={(e) =>
+                    updateLabelSettings({ orientation: e.target.value as LabelOrientation })
+                  }
+                  className="w-full px-2.5 py-2 rounded-xl text-xs theme-input"
+                >
+                  <option value="portrait">طولي</option>
+                  <option value="landscape">عرضي</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Font Size */}
+            <div>
+              <label className="block text-xs font-bold mb-1.5">
+                حجم الخط: <span className="font-num">{ls.fontSize}px</span>
+              </label>
+              <input
+                type="range"
+                min={9}
+                max={14}
+                value={ls.fontSize}
+                onChange={(e) => updateLabelSettings({ fontSize: Number(e.target.value) })}
+                className="w-full"
+                style={{ accentColor: 'var(--primary)' }}
+              />
+            </div>
+
+            {/* Border Radius */}
+            <div>
+              <label className="block text-xs font-bold mb-1.5">
+                استدارة الزوايا: <span className="font-num">{ls.borderRadius}px</span>
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={18}
+                value={ls.borderRadius}
+                onChange={(e) => updateLabelSettings({ borderRadius: Number(e.target.value) })}
+                className="w-full"
+                style={{ accentColor: 'var(--primary)' }}
+              />
+            </div>
+
+            {/* Border Style & Width */}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-bold mb-1.5">نوع الإطار</label>
+                <select
+                  value={ls.borderStyle}
+                  onChange={(e) =>
+                    updateLabelSettings({ borderStyle: e.target.value as LabelBorderStyle })
+                  }
+                  className="w-full px-2.5 py-2 rounded-xl text-xs theme-input"
+                >
+                  <option value="solid">متصل</option>
+                  <option value="dashed">متقطع</option>
+                  <option value="double">مزدوج</option>
+                  <option value="none">بدون إطار</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1.5">سمك الإطار</label>
+                <select
+                  value={ls.borderWidth}
+                  onChange={(e) => updateLabelSettings({ borderWidth: Number(e.target.value) })}
+                  className="w-full px-2.5 py-2 rounded-xl text-xs theme-input"
+                >
+                  <option value={1}>1px</option>
+                  <option value={2}>2px</option>
+                  <option value={3}>3px</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Gap & Page Margin */}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-bold mb-1.5">المسافة ({ls.gapMm}mm)</label>
+                <input
+                  type="range"
+                  min={1}
+                  max={10}
+                  value={ls.gapMm}
+                  onChange={(e) => updateLabelSettings({ gapMm: Number(e.target.value) })}
+                  className="w-full"
+                  style={{ accentColor: 'var(--primary)' }}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1.5">الهوامش ({ls.marginMm}mm)</label>
+                <input
+                  type="range"
+                  min={2}
+                  max={16}
+                  value={ls.marginMm}
+                  onChange={(e) => updateLabelSettings({ marginMm: Number(e.target.value) })}
+                  className="w-full"
+                  style={{ accentColor: 'var(--primary)' }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Custom Badge Text + Display Switches */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
+            <div>
+              <label className="block text-xs font-bold mb-1.5">وسم مخصص أعلى كل ملصق (اختياري)</label>
+              <input
+                value={ls.customBadgeText}
+                onChange={(e) => updateLabelSettings({ customBadgeText: e.target.value })}
+                placeholder="مثال: قسم الهندسة الطبية"
+                className="w-full px-3 py-2 rounded-xl text-xs sm:text-sm theme-input"
+              />
+            </div>
+
+            <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-2.5 items-center pt-1">
+              {(
+                [
+                  { key: 'showPageHeader', label: 'ترويسة الصفحة بالطباعة' },
+                  { key: 'showPageFooter', label: 'تذييل الصفحة بالطباعة' },
+                  { key: 'showFacilityInLabel', label: 'اسم المنشأة بكل ملصق' },
+                  { key: 'showLogoInLabel', label: 'الشعار بكل ملصق' },
+                  { key: 'showAccentStripe', label: 'شريط جانبي ملون' },
+                  { key: 'highlightSerial', label: 'إبراز الرقم المسلسل' },
+                  { key: 'showConditionBadge', label: 'شارة ملونة للحالة' },
+                ] as const
+              ).map((sw) => (
+                <label key={sw.key} className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(ls[sw.key])}
+                    onChange={(e) => updateLabelSettings({ [sw.key]: e.target.checked })}
+                    style={{ accentColor: 'var(--primary)' }}
+                  />
+                  <span>{sw.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* Visible Fields Checkboxes */}
+          <div className="pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
+            <label className="block text-xs font-bold mb-2">الحقول المعروضة على كل ملصق</label>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { key: 'indexNumber', label: 'ترقيم (#)' },
+                  { key: 'department', label: fieldNames.department },
+                  { key: 'brand', label: fieldNames.brand },
+                  { key: 'model', label: fieldNames.model },
+                  { key: 'serialNumber', label: fieldNames.serialNumber },
+                  { key: 'originCountry', label: fieldNames.originCountry },
+                  { key: 'supplyDate', label: fieldNames.supplyDate },
+                  { key: 'maintenanceContract', label: fieldNames.maintenanceContract },
+                  { key: 'condition', label: fieldNames.condition },
+                  { key: 'notes', label: fieldNames.notes },
+                ] as const
+              ).map((f) => {
+                const active = ls.visibleFields[f.key];
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => toggleField(f.key)}
+                    className="px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer"
+                    style={
+                      active
+                        ? {
+                            background: 'rgba(var(--primary-rgb), 0.16)',
+                            borderColor: 'var(--primary)',
+                            color: 'var(--primary)',
+                          }
+                        : { borderColor: 'var(--border)', color: 'var(--text-light)' }
+                    }
+                  >
+                    {active ? '✓ ' : ''}
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Live Preview Grid */}
+      {filteredIndexed.length === 0 ? (
         <div className="theme-card rounded-2xl p-10 text-center text-sm" style={{ color: 'var(--text-light)' }}>
           لا توجد أجهزة لعرض الملصقات
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredLabels.map((d, idx) => (
+        <div
+          className="rounded-2xl p-4 sm:p-5 border bg-white text-slate-800 shadow-inner"
+          style={{ borderColor: 'var(--border)' }}
+        >
+          {ls.showPageHeader && (
             <div
-              key={`${d.serialNumber}-${idx}`}
-              className="theme-card rounded-2xl p-4 relative overflow-hidden border-2"
-              style={{ borderColor: 'var(--border)' }}
+              className="text-center mb-4 p-3 rounded-xl text-white"
+              style={{ background: `linear-gradient(135deg, ${pColor}, ${pColorDark})` }}
             >
-              <div
-                className="absolute top-0 right-0 w-1.5 h-full"
-                style={{ background: 'linear-gradient(180deg, var(--primary), var(--primary-dark))' }}
-              />
-              <div className="flex items-center justify-between gap-2 mb-3 pr-2">
-                <span className="font-extrabold text-sm truncate">{d.deviceName || '—'}</span>
-                <span
-                  className="px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white shrink-0"
-                  style={{ background: 'var(--primary-dark)' }}
-                >
-                  {d.department || '—'}
-                </span>
-              </div>
-
-              <div className="space-y-1.5 text-xs pr-2">
-                <LabelRow k={fieldNames.brand} v={d.brand || '—'} />
-                <LabelRow k={fieldNames.model} v={d.model || '—'} />
-                <LabelRow k={fieldNames.serialNumber} v={d.serialNumber || '—'} />
-                <div className="grid grid-cols-2 gap-2">
-                  <LabelRow k={fieldNames.originCountry} v={d.originCountry || '—'} />
-                  <LabelRow k={fieldNames.supplyDate} v={d.supplyDate || '—'} />
-                </div>
-                <LabelRow k={fieldNames.maintenanceContract} v={d.maintenanceContract || 'لا يوجد'} />
-                <LabelRow k={fieldNames.condition} v={d.condition || '—'} />
-                {d.notes && d.notes !== '-' && <LabelRow k={fieldNames.notes} v={d.notes} />}
-              </div>
+              {printSettings.headerLogo && (
+                <img
+                  src={printSettings.headerLogo}
+                  alt=""
+                  className="max-h-10 mx-auto mb-1 object-contain rounded"
+                />
+              )}
+              <div className="text-sm font-black">{facilityDisplay}</div>
+              {printSettings.headerSubtitle && (
+                <div className="text-[11px] opacity-90">{printSettings.headerSubtitle}</div>
+              )}
             </div>
-          ))}
+          )}
+
+          <div
+            className={`grid ${gridColsClass}`}
+            style={{ gap: `${ls.gapMm * 3}px` }}
+          >
+            {filteredIndexed.map(({ device: d, absIndex }, idx) => {
+              const isSelected = selectedSet.has(absIndex);
+              const vf = ls.visibleFields;
+              const condGood = isGoodCondition(d.condition);
+              const condBad = isBadCondition(d.condition);
+              const condBg = condGood ? '#dcfce7' : condBad ? '#ffe4e6' : '#fef3c7';
+              const condFg = condGood ? '#166534' : condBad ? '#9f1239' : '#92400e';
+              const padClass =
+                ls.density === 'compact'
+                  ? 'p-2.5'
+                  : ls.density === 'spacious'
+                  ? 'p-4'
+                  : 'p-3';
+
+              return (
+                <div
+                  key={`${d.serialNumber}-${absIndex}`}
+                  onClick={() => toggleSelect(absIndex)}
+                  style={{
+                    borderRadius: `${ls.borderRadius}px`,
+                    borderWidth: ls.borderStyle === 'none' ? 0 : `${ls.borderWidth}px`,
+                    borderStyle: ls.borderStyle === 'none' ? 'none' : ls.borderStyle,
+                    borderColor: isSelected
+                      ? '#10b981'
+                      : ls.preset === 'minimal'
+                      ? '#cbd5e1'
+                      : pColor,
+                    fontSize: `${ls.fontSize}px`,
+                  }}
+                  className={`relative overflow-hidden bg-white cursor-pointer transition hover:shadow-md ${
+                    ls.preset === 'modern' ? 'p-0' : padClass
+                  } ${isSelected ? 'ring-2 ring-emerald-500 ring-offset-2' : ''}`}
+                >
+                  {/* Selection indicator */}
+                  <div className="absolute top-1.5 left-1.5 z-10">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleSelect(absIndex)}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{ accentColor: '#10b981' }}
+                      className="w-3.5 h-3.5 cursor-pointer"
+                    />
+                  </div>
+
+                  {/* Classic right stripe */}
+                  {ls.showAccentStripe && ls.preset === 'classic' && (
+                    <div
+                      className="absolute top-0 right-0 w-1.5 h-full"
+                      style={{ background: `linear-gradient(180deg, ${pColor}, ${pColorDark})` }}
+                    />
+                  )}
+
+                  {/* Facility Mini-Header inside label */}
+                  {(ls.showFacilityInLabel || ls.showLogoInLabel || ls.customBadgeText) && (
+                    <div
+                      className={`flex items-center justify-between gap-2 pb-1 mb-1.5 border-b border-dashed border-slate-200 text-slate-600 font-bold ${
+                        ls.preset === 'modern' ? 'px-3 pt-2 bg-slate-50 mb-0' : ''
+                      } ${ls.showAccentStripe && ls.preset === 'classic' ? 'pr-2' : ''}`}
+                      style={{ fontSize: `${Math.max(ls.fontSize - 2, 8)}px` }}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {ls.showLogoInLabel && miniLogoSrc && (
+                          <img src={miniLogoSrc} alt="" className="w-4 h-4 object-contain rounded-sm" />
+                        )}
+                        {ls.showFacilityInLabel && <span className="truncate">{facilityDisplay}</span>}
+                      </div>
+                      {ls.customBadgeText && (
+                        <span
+                          className="px-1.5 py-0.5 rounded-full font-extrabold shrink-0"
+                          style={{ background: `${pColor}18`, color: pColor }}
+                        >
+                          {ls.customBadgeText}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Label Header */}
+                  <div
+                    className={`flex items-center justify-between gap-2 ${
+                      ls.preset === 'modern'
+                        ? 'px-3 py-2 text-white'
+                        : ls.preset === 'official'
+                        ? 'pb-1.5 mb-2 border-b-2'
+                        : ls.preset === 'minimal'
+                        ? 'pb-1 mb-1.5 border-b border-slate-300'
+                        : 'mb-2'
+                    } ${ls.showAccentStripe && ls.preset === 'classic' ? 'pr-2' : ''}`}
+                    style={
+                      ls.preset === 'modern'
+                        ? { background: `linear-gradient(135deg, ${pColor}, ${pColorDark})` }
+                        : ls.preset === 'official'
+                        ? { borderColor: pColor }
+                        : undefined
+                    }
+                  >
+                    <span className="font-extrabold truncate pl-5" style={{ fontSize: `${Math.max(ls.fontSize + 2, 12)}px` }}>
+                      {vf.indexNumber && (
+                        <span
+                          className="font-black ml-1"
+                          style={{ color: ls.preset === 'modern' ? '#fff' : pColor }}
+                        >
+                          #{idx + 1}
+                        </span>
+                      )}
+                      {d.deviceName || '—'}
+                    </span>
+
+                    {vf.department && (
+                      <span
+                        className="px-2 py-0.5 rounded-full font-bold shrink-0"
+                        style={{
+                          fontSize: `${Math.max(ls.fontSize - 2, 9)}px`,
+                          background:
+                            ls.preset === 'modern'
+                              ? 'rgba(255,255,255,0.22)'
+                              : ls.preset === 'minimal'
+                              ? '#e2e8f0'
+                              : pColor,
+                          color: ls.preset === 'minimal' ? '#0f172a' : '#fff',
+                        }}
+                      >
+                        {d.department || '—'}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Body */}
+                  <div
+                    className={`space-y-1 ${ls.preset === 'modern' ? padClass : ''} ${
+                      ls.showAccentStripe && ls.preset === 'classic' ? 'pr-2' : ''
+                    }`}
+                  >
+                    {vf.brand && <LabelRow k={fieldNames.brand} v={d.brand || '—'} />}
+                    {vf.model && <LabelRow k={fieldNames.model} v={d.model || '—'} />}
+
+                    {vf.serialNumber &&
+                      (ls.highlightSerial ? (
+                        <div className="flex items-center justify-between gap-2 bg-slate-50 border border-dashed border-slate-400 rounded-md px-2 py-0.5">
+                          <span className="text-slate-500 font-bold">{fieldNames.serialNumber}:</span>
+                          <span className="font-mono font-extrabold text-slate-900">
+                            {d.serialNumber || '—'}
+                          </span>
+                        </div>
+                      ) : (
+                        <LabelRow k={fieldNames.serialNumber} v={d.serialNumber || '—'} />
+                      ))}
+
+                    {(vf.originCountry || vf.supplyDate) && (
+                      <div className={`grid gap-2 ${vf.originCountry && vf.supplyDate ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                        {vf.originCountry && (
+                          <LabelRow k={fieldNames.originCountry} v={d.originCountry || '—'} />
+                        )}
+                        {vf.supplyDate && (
+                          <LabelRow k={fieldNames.supplyDate} v={d.supplyDate || '—'} />
+                        )}
+                      </div>
+                    )}
+
+                    {vf.maintenanceContract && (
+                      <LabelRow
+                        k={fieldNames.maintenanceContract}
+                        v={d.maintenanceContract || 'لا يوجد'}
+                      />
+                    )}
+
+                    {vf.condition &&
+                      (ls.showConditionBadge ? (
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="font-semibold text-slate-500 shrink-0">
+                            {fieldNames.condition}:
+                          </span>
+                          <span
+                            className="px-2 py-0.5 rounded-full font-extrabold"
+                            style={{
+                              background: condBg,
+                              color: condFg,
+                              fontSize: `${Math.max(ls.fontSize - 1, 9)}px`,
+                            }}
+                          >
+                            {d.condition || '—'}
+                          </span>
+                        </div>
+                      ) : (
+                        <LabelRow k={fieldNames.condition} v={d.condition || '—'} />
+                      ))}
+
+                    {vf.notes && d.notes && d.notes !== '-' && (
+                      <LabelRow k={fieldNames.notes} v={d.notes} />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {ls.showPageFooter && (
+            <div className="text-center mt-4 pt-2 border-t border-slate-200 text-[10px] text-slate-500">
+              {printSettings.footerText || 'DESIGNED BY : MAHMOUD SANAD'}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -131,10 +806,8 @@ export function LabelsTab() {
 function LabelRow({ k, v }: { k: string; v: string }) {
   return (
     <div className="flex items-baseline gap-1.5">
-      <span className="font-semibold shrink-0" style={{ color: 'var(--text-light)' }}>
-        {k}:
-      </span>
-      <span className="font-bold truncate">{v}</span>
+      <span className="font-semibold text-slate-500 shrink-0 min-w-[60px]">{k}:</span>
+      <span className="font-bold text-slate-800 truncate">{v}</span>
     </div>
   );
 }
