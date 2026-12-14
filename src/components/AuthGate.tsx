@@ -73,12 +73,12 @@ export function AuthGate() {
             <LockKey size={22} weight="duotone" />
           </div>
           <h2 id="firebaseAuthTitle" className="text-xl font-extrabold" style={{ color: 'var(--text)' }}>
-            أهلاً بك
+            تسجيل الدخول
           </h2>
         </div>
 
         <p className="text-sm leading-relaxed mb-5" style={{ color: 'var(--text-light)' }}>
-          اكتب البريد وكلمة المرور التي أعطاها لك مسؤول النظام. بعدها تظهر أجهزة المستشفى ويمكنك تعديلها، وتُحفظ التغييرات تلقائياً.
+          أدخل حساب المنشأة للوصول إلى الأجهزة والمزامنة التلقائية.
         </p>
 
         <div className="mb-4">
@@ -111,7 +111,7 @@ export function AuthGate() {
             className="w-full px-3.5 py-2.5 rounded-xl text-sm theme-input"
           />
           <small className="block mt-1.5 text-xs leading-relaxed" style={{ color: 'var(--text-light)' }}>
-            إن نسيتها، اسأل مسؤول النظام. الكلمة المستخدمة حالياً: 246810
+            كلمة المرور متاحة من مسؤول النظام فقط.
           </small>
         </div>
 

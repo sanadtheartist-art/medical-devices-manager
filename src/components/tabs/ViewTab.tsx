@@ -679,7 +679,7 @@ export function ViewTab() {
     <div className="space-y-4">
       <PageIntro
         title="الأجهزة"
-        text="ابحث بالاسم أو القسم. لتعديل خانة اضغط عليها مرتين. لتحديد عدة أجهزة، علّم المربع بجانب كل صف."
+        text="ابحث أو اختر فلترًا، ثم افتح الجهاز للتعديل من زر القلم."
       />
       {/* Filters & Actions Card */}
       <div className="theme-card rounded-2xl p-4 space-y-3">
@@ -986,8 +986,8 @@ export function ViewTab() {
             </h3>
             <p className="text-xs mt-0.5 leading-relaxed" style={{ color: 'var(--text-light)' }}>
               {quickEditMode
-                ? 'التعديل بضغطة يعمل: اضغط الخانة، ثم Enter للحفظ أو Esc للإلغاء.'
-                : 'اضغط مرتين على أي خانة لتعديلها. القلم يفتح كل بيانات الجهاز.'}
+                ? 'التعديل السريع مفعل: اضغط الخانة وعدّلها مباشرة.'
+                : 'افتح زر القلم لأي جهاز لتعديل بياناته كاملة.'}
             </p>
           </div>
           <button

@@ -74,6 +74,7 @@ function TabButton({
       type="button"
       title={tab.hint}
       onClick={() => onSelect(tab.id)}
+      aria-current={active ? 'page' : undefined}
       className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition cursor-pointer"
       style={
         active
@@ -140,6 +141,7 @@ export function MobileBottomNav() {
                     key={tab.id}
                     type="button"
                     onClick={() => go(tab.id)}
+                    aria-current={active ? 'page' : undefined}
                     className="flex items-center gap-2 px-3 py-3 rounded-xl text-sm font-bold text-right cursor-pointer"
                     style={{
                       color: active ? 'var(--primary)' : 'var(--text)',
@@ -175,6 +177,7 @@ export function MobileBottomNav() {
               key={tab.id}
               type="button"
               onClick={() => go(tab.id)}
+              aria-current={active ? 'page' : undefined}
               className="flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer"
               style={{
                 color: active ? 'var(--primary)' : 'var(--text-light)',
@@ -189,6 +192,7 @@ export function MobileBottomNav() {
         <button
           type="button"
           onClick={() => setMoreOpen((open) => !open)}
+          aria-expanded={moreOpen}
           className="flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer"
           style={{
             color: moreActive || moreOpen ? 'var(--primary)' : 'var(--text-light)',

@@ -340,6 +340,47 @@ main table tbody tr:hover {
   line-height: 1.75;
 }
 
+@media (max-width: 640px) {
+  body {
+    background:
+      radial-gradient(circle at 100% 0%, rgba(var(--primary-rgb), 0.08), transparent 14rem),
+      var(--bg);
+  }
+
+  main {
+    padding-top: 1rem !important;
+  }
+
+  .theme-card.rounded-2xl {
+    border-radius: 14px;
+  }
+
+  .page-intro h2 {
+    font-size: 1.25rem;
+  }
+
+  .page-intro p {
+    font-size: 0.86rem;
+  }
+
+  .field-section {
+    border-radius: 14px;
+    padding: 0.85rem;
+  }
+
+  .empty-hero {
+    padding: 2.25rem 1rem;
+  }
+
+  .empty-hero h2 {
+    font-size: 1.25rem;
+  }
+
+  .no-print.fixed.bottom-0 {
+    padding-bottom: calc(0.375rem + env(safe-area-inset-bottom));
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;
