@@ -1,46 +1,65 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { FloppyDisk, PencilSimple, X } from '@phosphor-icons/react';
+import { CopySimple, FloppyDisk, PencilSimple, X } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { useAppStore } from '../store/useAppStore';
 import type { Device } from '../types';
 
 export function EditDeviceModal() {
   const editingDeviceIndex = useAppStore((s) => s.editingDeviceIndex);
+  const duplicateSourceIndex = useAppStore((s) => s.duplicateSourceIndex);
   const devices = useAppStore((s) => s.devices);
   const setEditingDeviceIndex = useAppStore((s) => s.setEditingDeviceIndex);
+  const setDuplicateSourceIndex = useAppStore((s) => s.setDuplicateSourceIndex);
+
+  const isDuplicate = editingDeviceIndex === null && duplicateSourceIndex !== null;
+  const activeIndex = editingDeviceIndex ?? duplicateSourceIndex;
 
   useEffect(() => {
-    if (editingDeviceIndex === null) return;
+    if (activeIndex === null) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setEditingDeviceIndex(null);
+      if (e.key === 'Escape') {
+        setEditingDeviceIndex(null);
+        setDuplicateSourceIndex(null);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editingDeviceIndex, setEditingDeviceIndex]);
+  }, [activeIndex, setEditingDeviceIndex, setDuplicateSourceIndex]);
 
-  if (editingDeviceIndex === null || !devices[editingDeviceIndex]) return null;
+  if (activeIndex === null || !devices[activeIndex]) return null;
+
+  const initialDevice = isDuplicate
+    ? { ...devices[activeIndex], serialNumber: '' }
+    : { ...devices[activeIndex] };
 
   return (
     <EditDeviceModalInner
-      key={editingDeviceIndex}
-      index={editingDeviceIndex}
-      initialDevice={devices[editingDeviceIndex]}
-      onClose={() => setEditingDeviceIndex(null)}
+      key={`${isDuplicate ? 'dup' : 'edit'}-${activeIndex}`}
+      index={activeIndex}
+      isDuplicate={isDuplicate}
+      initialDevice={initialDevice}
+      onClose={() => {
+        setEditingDeviceIndex(null);
+        setDuplicateSourceIndex(null);
+      }}
     />
   );
 }
 
 function EditDeviceModalInner({
   index,
+  isDuplicate,
   initialDevice,
   onClose,
 }: {
   index: number;
+  isDuplicate: boolean;
   initialDevice: Device;
   onClose: () => void;
 }) {
   const fieldNames = useAppStore((s) => s.fieldNames);
   const updateDevice = useAppStore((s) => s.updateDevice);
+  const addDevice = useAppStore((s) => s.addDevice);
   const [form, setForm] = useState<Device>(() => ({ ...initialDevice }));
 
   const setField = (key: keyof Device, value: string) => {
@@ -53,13 +72,19 @@ function EditDeviceModalInner({
       toast.error('يرجى ملء الحقول المطلوبة');
       return;
     }
-    updateDevice(index, {
+    const payload: Device = {
       ...form,
       maintenanceContract: form.maintenanceContract.trim() || 'لا يوجد',
       notes: form.notes.trim() || '-',
-    });
+    };
+    if (isDuplicate) {
+      addDevice(payload);
+      toast.success('تمت إضافة النسخة المكررة بنجاح');
+    } else {
+      updateDevice(index, payload);
+      toast.success('تم تحديث بيانات الجهاز');
+    }
     onClose();
-    toast.success('تم تحديث بيانات الجهاز');
   };
 
   return (
@@ -78,8 +103,17 @@ function EditDeviceModalInner({
           style={{ borderColor: 'var(--border)' }}
         >
           <h3 className="text-base font-extrabold flex items-center gap-2">
-            <PencilSimple size={18} className="text-[var(--primary)]" weight="duotone" />
-            <span>تعديل بيانات الجهاز</span>
+            {isDuplicate ? (
+              <>
+                <CopySimple size={18} className="text-[var(--primary)]" weight="duotone" />
+                <span>تكرار جهاز وإضافة وحدة جديدة</span>
+              </>
+            ) : (
+              <>
+                <PencilSimple size={18} className="text-[var(--primary)]" weight="duotone" />
+                <span>تعديل بيانات الجهاز</span>
+              </>
+            )}
           </h3>
           <button
             type="button"
@@ -135,10 +169,19 @@ function EditDeviceModalInner({
             </div>
 
             <div>
-              <label className="block text-xs font-bold mb-1">{fieldNames.serialNumber}</label>
+              <label className="block text-xs font-bold mb-1">
+                {fieldNames.serialNumber}
+                {isDuplicate && (
+                  <span className="text-[11px] font-semibold mr-1.5" style={{ color: 'var(--primary)' }}>
+                    (أدخل الرقم الجديد)
+                  </span>
+                )}
+              </label>
               <input
+                autoFocus={isDuplicate}
                 value={form.serialNumber}
                 onChange={(e) => setField('serialNumber', e.target.value)}
+                placeholder={isDuplicate ? 'أدخل Serial Number للوحدة الجديدة' : ''}
                 className="w-full px-3 py-2 rounded-xl text-sm theme-input"
               />
             </div>
@@ -216,7 +259,7 @@ function EditDeviceModalInner({
               style={{ background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))' }}
             >
               <FloppyDisk size={16} weight="bold" />
-              <span>حفظ التعديلات</span>
+              <span>{isDuplicate ? 'إضافة النسخة' : 'حفظ التعديلات'}</span>
             </button>
           </div>
         </form>

@@ -1,16 +1,21 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
+  ArrowCounterClockwise,
   CaretDown,
   CaretLeft,
   CaretRight,
   CaretUp,
+  Checks,
   Copy,
+  CopySimple,
   FilePdf,
   FileXls,
+  Lightning,
   ListDashes,
   MagnifyingGlass,
   PencilSimple,
   Trash,
+  X,
 } from '@phosphor-icons/react';
 import { flexRender, type SortingState } from '@tanstack/react-table';
 import {
@@ -31,6 +36,7 @@ import {
   exportToPDF,
   parseExcelFile,
 } from '../../utils/export';
+import { BulkEditModal } from '../BulkEditModal';
 
 interface IndexedDevice extends Device {
   __absIndex: number;
@@ -43,8 +49,13 @@ export function ViewTab() {
   const fieldNames = useAppStore((s) => s.fieldNames);
   const printSettings = useAppStore((s) => s.printSettings);
   const facilityName = useAppStore((s) => s.facilityName);
+  const undoStack = useAppStore((s) => s.undoStack);
   const setEditingDeviceIndex = useAppStore((s) => s.setEditingDeviceIndex);
+  const setDuplicateSourceIndex = useAppStore((s) => s.setDuplicateSourceIndex);
+  const patchDeviceField = useAppStore((s) => s.patchDeviceField);
+  const bulkDeleteDevices = useAppStore((s) => s.bulkDeleteDevices);
   const deleteDevice = useAppStore((s) => s.deleteDevice);
+  const undoLastDeviceChange = useAppStore((s) => s.undoLastDeviceChange);
   const clearAllDevices = useAppStore((s) => s.clearAllDevices);
   const importDevices = useAppStore((s) => s.importDevices);
 
@@ -55,6 +66,13 @@ export function ViewTab() {
   const [filterCountry, setFilterCountry] = useState('');
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 });
+
+  const [quickEditMode, setQuickEditMode] = useState(false);
+  const [activeCell, setActiveCell] = useState<{ absIndex: number; field: keyof Device } | null>(null);
+  const [cellDraft, setCellDraft] = useState('');
+  const [selectedSet, setSelectedSet] = useState<Set<number>>(() => new Set());
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
+
   const importRef = useRef<HTMLInputElement>(null);
 
   const filterOptions = useMemo(() => {
@@ -67,6 +85,19 @@ export function ViewTab() {
       countries: uniq(devices.map((d) => d.originCountry)),
     };
   }, [devices]);
+
+  const hasActiveFilters = Boolean(
+    search.trim() || filterDept || filterCond || filterContract || filterCountry
+  );
+
+  const clearFilters = () => {
+    setSearch('');
+    setFilterDept('');
+    setFilterCond('');
+    setFilterContract('');
+    setFilterCountry('');
+    setPagination((p) => ({ ...p, pageIndex: 0 }));
+  };
 
   const filteredData = useMemo<IndexedDevice[]>(() => {
     const q = search.trim().toLowerCase();
@@ -96,8 +127,138 @@ export function ViewTab() {
       });
   }, [devices, search, filterDept, filterCond, filterContract, filterCountry]);
 
+  const validSelectedIndices = useMemo(
+    () => Array.from(selectedSet).filter((idx) => idx >= 0 && idx < devices.length),
+    [selectedSet, devices.length]
+  );
+
+  const selectedDevices = useMemo(
+    () => validSelectedIndices.map((idx) => devices[idx]).filter(Boolean),
+    [validSelectedIndices, devices]
+  );
+
+  const handleUndo = () => {
+    const label = undoLastDeviceChange();
+    if (label) {
+      setSelectedSet(new Set());
+      toast.info(`تم التراجع عن: ${label}`);
+    }
+  };
+
+  const startInlineEdit = (absIndex: number, field: keyof Device, currentValue: string) => {
+    setActiveCell({ absIndex, field });
+    setCellDraft(currentValue === '-' ? '' : currentValue || '');
+  };
+
+  const commitInlineEdit = () => {
+    if (!activeCell) return;
+    patchDeviceField(activeCell.absIndex, activeCell.field, cellDraft);
+    setActiveCell(null);
+  };
+
+  const cancelInlineEdit = () => {
+    setActiveCell(null);
+  };
+
+  const renderEditableCell = (
+    row: IndexedDevice,
+    field: keyof Device,
+    displayNode: React.ReactNode,
+    options: { listId?: string; type?: 'text' | 'number' } = {}
+  ) => {
+    const isEditing = activeCell?.absIndex === row.__absIndex && activeCell?.field === field;
+    const rawVal = (row[field] || '').toString();
+
+    if (isEditing) {
+      return (
+        <input
+          autoFocus
+          type={options.type || 'text'}
+          list={options.listId}
+          value={cellDraft}
+          onChange={(e) => setCellDraft(e.target.value)}
+          onBlur={commitInlineEdit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitInlineEdit();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              cancelInlineEdit();
+            }
+          }}
+          className="w-full min-w-[96px] px-2 py-1 rounded-lg text-xs theme-input"
+        />
+      );
+    }
+
+    return (
+      <div
+        onClick={quickEditMode ? () => startInlineEdit(row.__absIndex, field, rawVal) : undefined}
+        onDoubleClick={() => startInlineEdit(row.__absIndex, field, rawVal)}
+        title={quickEditMode ? 'اضغط للتعديل السريع' : 'اضغط مرتين للتعديل السريع'}
+        className={`rounded-lg px-1 py-0.5 transition ${
+          quickEditMode
+            ? 'cursor-text ring-1 ring-dashed ring-[var(--primary)]/40 hover:ring-[var(--primary)]'
+            : 'cursor-pointer hover:bg-white/[0.04]'
+        }`}
+      >
+        {displayNode}
+      </div>
+    );
+  };
+
+  const toggleRowSelection = (absIdx: number) => {
+    setSelectedSet((prev) => {
+      const next = new Set(prev);
+      if (next.has(absIdx)) next.delete(absIdx);
+      else next.add(absIdx);
+      return next;
+    });
+  };
+
   const columns = useMemo<LegacyColumnDef<IndexedDevice, any>[]>(
     () => [
+      columnHelper.display({
+        id: 'select',
+        header: ({ table }) => {
+          const pageRows = table.getRowModel().rows;
+          const allPageSelected =
+            pageRows.length > 0 && pageRows.every((r) => selectedSet.has(r.original.__absIndex));
+          return (
+            <input
+              type="checkbox"
+              checked={allPageSelected}
+              title="تحديد كل أجهزة الصفحة الحالية"
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setSelectedSet((prev) => {
+                  const next = new Set(prev);
+                  for (const r of pageRows) {
+                    if (checked) next.add(r.original.__absIndex);
+                    else next.delete(r.original.__absIndex);
+                  }
+                  return next;
+                });
+              }}
+              style={{ accentColor: 'var(--primary)' }}
+              className="cursor-pointer w-4 h-4"
+            />
+          );
+        },
+        cell: (info) => {
+          const absIdx = info.row.original.__absIndex;
+          return (
+            <input
+              type="checkbox"
+              checked={selectedSet.has(absIdx)}
+              onChange={() => toggleRowSelection(absIdx)}
+              style={{ accentColor: 'var(--primary)' }}
+              className="cursor-pointer w-4 h-4"
+            />
+          );
+        },
+      }),
       columnHelper.display({
         id: 'rowNum',
         header: '#',
@@ -114,55 +275,84 @@ export function ViewTab() {
       }),
       columnHelper.accessor('department', {
         header: fieldNames.department,
-        cell: (info) => (
-          <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-400 whitespace-nowrap">
-            {info.getValue() || '-'}
-          </span>
-        ),
+        cell: (info) =>
+          renderEditableCell(
+            info.row.original,
+            'department',
+            <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-400 whitespace-nowrap">
+              {info.getValue() || '-'}
+            </span>,
+            { listId: 'dept-list' }
+          ),
       }),
       columnHelper.accessor('deviceName', {
         header: fieldNames.deviceName,
-        cell: (info) => <span className="font-bold">{info.getValue() || '-'}</span>,
+        cell: (info) =>
+          renderEditableCell(
+            info.row.original,
+            'deviceName',
+            <span className="font-bold">{info.getValue() || '-'}</span>,
+            { listId: 'device-name-list' }
+          ),
       }),
       columnHelper.accessor('brand', {
         header: fieldNames.brand,
-        cell: (info) => info.getValue() || '-',
+        cell: (info) =>
+          renderEditableCell(info.row.original, 'brand', info.getValue() || '-', {
+            listId: 'brand-list',
+          }),
       }),
       columnHelper.accessor('model', {
         header: fieldNames.model,
-        cell: (info) => info.getValue() || '-',
+        cell: (info) =>
+          renderEditableCell(info.row.original, 'model', info.getValue() || '-', {
+            listId: 'model-list',
+          }),
       }),
       columnHelper.accessor('serialNumber', {
         header: fieldNames.serialNumber,
-        cell: (info) => (
-          <span className="text-[11px] font-mono" style={{ color: 'var(--text-light)' }}>
-            {info.getValue() || '-'}
-          </span>
-        ),
+        cell: (info) =>
+          renderEditableCell(
+            info.row.original,
+            'serialNumber',
+            <span className="text-[11px] font-mono" style={{ color: 'var(--text-light)' }}>
+              {info.getValue() || '-'}
+            </span>
+          ),
       }),
       columnHelper.accessor('originCountry', {
         header: fieldNames.originCountry,
-        cell: (info) => info.getValue() || '-',
+        cell: (info) =>
+          renderEditableCell(info.row.original, 'originCountry', info.getValue() || '-', {
+            listId: 'country-list',
+          }),
       }),
       columnHelper.accessor('supplyDate', {
         header: fieldNames.supplyDate,
-        cell: (info) => <span className="font-num">{info.getValue() || '-'}</span>,
+        cell: (info) =>
+          renderEditableCell(
+            info.row.original,
+            'supplyDate',
+            <span className="font-num">{info.getValue() || '-'}</span>,
+            { type: 'number' }
+          ),
       }),
       columnHelper.accessor('maintenanceContract', {
         header: fieldNames.maintenanceContract,
         cell: (info) => {
           const val = info.getValue() || 'لا يوجد';
           const isNone = val === 'لا يوجد';
-          return (
+          return renderEditableCell(
+            info.row.original,
+            'maintenanceContract',
             <span
               className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
-                isNone
-                  ? 'bg-slate-500/15 text-slate-400'
-                  : 'bg-indigo-500/15 text-indigo-400'
+                isNone ? 'bg-slate-500/15 text-slate-400' : 'bg-indigo-500/15 text-indigo-400'
               }`}
             >
               {val}
-            </span>
+            </span>,
+            { listId: 'contract-list' }
           );
         },
       }),
@@ -177,20 +367,26 @@ export function ViewTab() {
             : isMaintenanceCondition(val)
             ? 'bg-amber-500/15 text-amber-400'
             : 'bg-slate-500/15 text-slate-400';
-          return (
+          return renderEditableCell(
+            info.row.original,
+            'condition',
             <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${cls}`}>
               {val}
-            </span>
+            </span>,
+            { listId: 'condition-list' }
           );
         },
       }),
       columnHelper.accessor('notes', {
         header: fieldNames.notes,
-        cell: (info) => (
-          <span className="block max-w-[160px] truncate text-xs" title={info.getValue()}>
-            {info.getValue() || '-'}
-          </span>
-        ),
+        cell: (info) =>
+          renderEditableCell(
+            info.row.original,
+            'notes',
+            <span className="block max-w-[160px] truncate text-xs" title={info.getValue()}>
+              {info.getValue() || '-'}
+            </span>
+          ),
       }),
       columnHelper.display({
         id: 'actions',
@@ -198,21 +394,41 @@ export function ViewTab() {
         cell: (info) => {
           const absIdx = info.row.original.__absIndex;
           return (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setEditingDeviceIndex(absIdx)}
-                title="تعديل"
+                title="تعديل كامل"
                 className="p-1.5 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 transition cursor-pointer"
               >
                 <PencilSimple size={15} weight="bold" />
               </button>
               <button
                 type="button"
+                onClick={() => setDuplicateSourceIndex(absIdx)}
+                title="تكرار الجهاز وإضافة وحدة جديدة"
+                className="p-1.5 rounded-lg bg-indigo-500/15 text-indigo-400 hover:bg-indigo-500/25 transition cursor-pointer"
+              >
+                <CopySimple size={15} weight="bold" />
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   if (window.confirm('هل تريد حذف هذا الجهاز؟')) {
                     deleteDevice(absIdx);
-                    toast.success('تم حذف الجهاز');
+                    setSelectedSet((prev) => {
+                      const next = new Set(prev);
+                      next.delete(absIdx);
+                      return next;
+                    });
+                    toast.success('تم حذف الجهاز', {
+                      action: {
+                        label: 'تراجع',
+                        onClick: () => {
+                          undoLastDeviceChange();
+                        },
+                      },
+                    });
                   }
                 }}
                 title="حذف"
@@ -225,7 +441,19 @@ export function ViewTab() {
         },
       }),
     ],
-    [fieldNames, pagination.pageIndex, pagination.pageSize, setEditingDeviceIndex, deleteDevice]
+    [
+      fieldNames,
+      pagination.pageIndex,
+      pagination.pageSize,
+      selectedSet,
+      quickEditMode,
+      activeCell,
+      cellDraft,
+      setEditingDeviceIndex,
+      setDuplicateSourceIndex,
+      deleteDevice,
+      undoLastDeviceChange,
+    ]
   );
 
   const table = useLegacyTable({
@@ -267,19 +495,35 @@ export function ViewTab() {
     }
   };
 
-  const handleExportCurrent = (fmt: 'excel' | 'pdf') => {
-    if (!filteredData.length) {
+  const handleExportCurrent = (fmt: 'excel' | 'pdf', sourceList: Device[] = filteredData, label = 'الأجهزة المفلترة') => {
+    if (!sourceList.length) {
       toast.error('لا توجد بيانات للتصدير');
       return;
     }
     if (fmt === 'excel') {
-      exportToExcel(filteredData, 'filtered_export', fieldNames);
+      exportToExcel(sourceList, 'devices_export', fieldNames);
       toast.success('تم تصدير البيانات إلى Excel بنجاح');
     } else {
-      const ok = exportToPDF(filteredData, 'الأجهزة المفلترة', fieldNames, printSettings, facilityName);
+      const ok = exportToPDF(sourceList, label, fieldNames, printSettings, facilityName);
       if (ok) toast.success('تم فتح نافذة الطباعة');
       else toast.error('يرجى السماح بالنوافذ المنبثقة للطباعة');
     }
+  };
+
+  const handleBulkDelete = () => {
+    if (!validSelectedIndices.length) return;
+    if (!window.confirm(`هل تريد حذف ${validSelectedIndices.length} جهاز محدد؟`)) return;
+    const count = validSelectedIndices.length;
+    bulkDeleteDevices(validSelectedIndices);
+    setSelectedSet(new Set());
+    toast.success(`تم حذف ${count} جهاز`, {
+      action: {
+        label: 'تراجع',
+        onClick: () => {
+          undoLastDeviceChange();
+        },
+      },
+    });
   };
 
   const pageIndex = table.getState().pagination.pageIndex;
@@ -385,42 +629,166 @@ export function ViewTab() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => handleExportCurrent('excel')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition cursor-pointer"
-          >
-            <FileXls size={15} weight="bold" />
-            <span>تصدير المعروض Excel</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleExportCurrent('pdf')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-500 transition cursor-pointer"
-          >
-            <FilePdf size={15} weight="bold" />
-            <span>تصدير المعروض PDF</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleCopyCSV}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-500 transition cursor-pointer"
-          >
-            <Copy size={15} weight="bold" />
-            <span>نسخ كـ CSV</span>
-          </button>
-          <input ref={importRef} type="file" accept=".xlsx,.xls" onChange={handleImport} className="hidden" />
-          <button
-            type="button"
-            onClick={() => importRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 transition cursor-pointer"
-          >
-            <FileXls size={15} weight="bold" />
-            <span>استيراد Excel</span>
-          </button>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => handleExportCurrent('excel')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition cursor-pointer"
+            >
+              <FileXls size={15} weight="bold" />
+              <span>تصدير Excel</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExportCurrent('pdf')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-500 transition cursor-pointer"
+            >
+              <FilePdf size={15} weight="bold" />
+              <span>تصدير PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyCSV}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-500 transition cursor-pointer"
+            >
+              <Copy size={15} weight="bold" />
+              <span>نسخ CSV</span>
+            </button>
+            <input ref={importRef} type="file" accept=".xlsx,.xls" onChange={handleImport} className="hidden" />
+            <button
+              type="button"
+              onClick={() => importRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 transition cursor-pointer"
+            >
+              <FileXls size={15} weight="bold" />
+              <span>استيراد Excel</span>
+            </button>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border transition hover:opacity-80 cursor-pointer"
+                style={{ borderColor: 'var(--border)', color: 'var(--text-light)' }}
+              >
+                <X size={14} />
+                <span>مسح الفلاتر</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setQuickEditMode((v) => !v);
+                setActiveCell(null);
+              }}
+              title="تفعيل التعديل المباشر بالضغط على أي خلية في الجدول (أو اضغط مرتين على أي خلية في أي وقت)"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer"
+              style={
+                quickEditMode
+                  ? {
+                      background: 'rgba(var(--primary-rgb), 0.18)',
+                      borderColor: 'var(--primary)',
+                      color: 'var(--primary)',
+                    }
+                  : {
+                      borderColor: 'var(--border)',
+                      color: 'var(--text-light)',
+                    }
+              }
+            >
+              <Lightning size={15} weight={quickEditMode ? 'fill' : 'regular'} />
+              <span>وضع التعديل السريع: {quickEditMode ? 'مفعل' : 'متوقف'}</span>
+            </button>
+
+            {undoStack.length > 0 && (
+              <button
+                type="button"
+                onClick={handleUndo}
+                title={`تراجع عن: ${undoStack[undoStack.length - 1].label}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition hover:opacity-85 cursor-pointer"
+                style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
+              >
+                <ArrowCounterClockwise size={15} weight="bold" />
+                <span>تراجع ({undoStack.length})</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Bulk Actions Bar when devices are selected */}
+      {validSelectedIndices.length > 0 && (
+        <div
+          className="rounded-2xl px-4 py-3 border-2 flex items-center justify-between gap-3 flex-wrap shadow-md"
+          style={{
+            background: 'rgba(var(--primary-rgb), 0.1)',
+            borderColor: 'var(--primary)',
+          }}
+        >
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="text-xs sm:text-sm font-extrabold" style={{ color: 'var(--primary)' }}>
+              ✓ تم تحديد {validSelectedIndices.length} جهاز
+            </span>
+            {validSelectedIndices.length < filteredData.length && (
+              <button
+                type="button"
+                onClick={() => setSelectedSet(new Set(filteredData.map((d) => d.__absIndex)))}
+                className="px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer"
+                style={{ borderColor: 'var(--primary)', color: 'var(--primary)', background: 'var(--card)' }}
+              >
+                تحديد كل النتائج ({filteredData.length})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setSelectedSet(new Set())}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer"
+              style={{ borderColor: 'var(--border)', color: 'var(--text-light)', background: 'var(--card)' }}
+            >
+              إلغاء التحديد
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setBulkModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white cursor-pointer"
+              style={{ background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))' }}
+            >
+              <Checks size={15} weight="bold" />
+              <span>تعديل جماعي</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExportCurrent('excel', selectedDevices)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer"
+            >
+              <FileXls size={15} weight="bold" />
+              <span>تصدير Excel</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExportCurrent('pdf', selectedDevices, 'الأجهزة المحددة')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-500 cursor-pointer"
+            >
+              <FilePdf size={15} weight="bold" />
+              <span>PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleBulkDelete}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-500 cursor-pointer"
+            >
+              <Trash size={15} weight="bold" />
+              <span>حذف المحدد</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Table Card */}
       <div className="theme-card rounded-2xl overflow-hidden">
@@ -428,17 +796,32 @@ export function ViewTab() {
           className="px-5 py-3.5 border-b flex items-center justify-between gap-2 flex-wrap"
           style={{ borderColor: 'var(--border)' }}
         >
-          <h3 className="text-base font-extrabold flex items-center gap-2">
-            <ListDashes size={20} className="text-[var(--primary)]" weight="duotone" />
-            <span>قائمة الأجهزة الطبية</span>
-          </h3>
+          <div>
+            <h3 className="text-base font-extrabold flex items-center gap-2">
+              <ListDashes size={20} className="text-[var(--primary)]" weight="duotone" />
+              <span>قائمة الأجهزة الطبية</span>
+            </h3>
+            <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-light)' }}>
+              {quickEditMode
+                ? 'وضع التعديل السريع مفعّل: اضغط على أي خلية للتعديل الفوري، واضغط Enter للحفظ أو Esc للإلغاء.'
+                : 'تلميح: اضغط مرتين على أي خلية للتعديل السريع، أو حدّد عدة أجهزة للتعديل الجماعي.'}
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => {
               if (window.confirm('هل تريد حذف جميع البيانات؟ لا يمكن التراجع!')) {
                 clearAllDevices();
                 table.setPageIndex(0);
-                toast.success('تم مسح جميع البيانات');
+                setSelectedSet(new Set());
+                toast.success('تم مسح جميع البيانات', {
+                  action: {
+                    label: 'تراجع',
+                    onClick: () => {
+                      undoLastDeviceChange();
+                    },
+                  },
+                });
               }
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-500 transition cursor-pointer"
@@ -478,14 +861,17 @@ export function ViewTab() {
             <tbody>
               {table.getRowModel().rows.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-10 text-center text-sm" style={{ color: 'var(--text-light)' }}>
+                  <td colSpan={13} className="py-10 text-center text-sm" style={{ color: 'var(--text-light)' }}>
                     لا توجد بيانات مطابقة
                   </td>
                 </tr>
               ) : (
                 table.getRowModel().rows.map((row) => {
                   const cond = row.original.condition;
-                  const rowTint = isGoodCondition(cond)
+                  const isSelected = selectedSet.has(row.original.__absIndex);
+                  const rowTint = isSelected
+                    ? 'bg-[var(--primary)]/10'
+                    : isGoodCondition(cond)
                     ? 'bg-emerald-500/[0.04]'
                     : isBadCondition(cond)
                     ? 'bg-rose-500/[0.05]'
@@ -497,7 +883,7 @@ export function ViewTab() {
                       style={{ borderColor: 'var(--border)' }}
                     >
                       {row.getVisibleCells().map((cell) => (
-                        <td key={cell.id} className="px-3 py-2.5 align-middle">
+                        <td key={cell.id} className="px-3 py-2 align-middle">
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       ))}
@@ -591,6 +977,14 @@ export function ViewTab() {
           </div>
         )}
       </div>
+
+      {bulkModalOpen && validSelectedIndices.length > 0 && (
+        <BulkEditModal
+          selectedIndices={validSelectedIndices}
+          onClose={() => setBulkModalOpen(false)}
+          onSuccess={() => setSelectedSet(new Set())}
+        />
+      )}
     </div>
   );
 }

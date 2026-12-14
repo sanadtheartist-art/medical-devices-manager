@@ -117,10 +117,18 @@ export function getIsSyncingLocal() {
   return isSyncingLocal;
 }
 
+interface UndoEntry {
+  devices: Device[];
+  history: HistoryEntry[];
+  label: string;
+}
+
 interface AppStoreState extends PersistedPayload {
   theme: ThemeName;
   activeTab: TabId;
   editingDeviceIndex: number | null;
+  duplicateSourceIndex: number | null;
+  undoStack: UndoEntry[];
   userEmail: string | null;
   isAuthenticated: boolean;
   isLocalMode: boolean;
@@ -136,6 +144,7 @@ interface AppStoreState extends PersistedPayload {
   cycleTheme: () => void;
   setActiveTab: (tab: TabId) => void;
   setEditingDeviceIndex: (idx: number | null) => void;
+  setDuplicateSourceIndex: (idx: number | null) => void;
   setAuthState: (userEmail: string | null, authChecking?: boolean) => void;
   setLocalMode: (enabled: boolean) => void;
   setSyncStatus: (text: string, type: SyncStatusType) => void;
@@ -143,7 +152,11 @@ interface AppStoreState extends PersistedPayload {
 
   addDevice: (device: Device) => void;
   updateDevice: (index: number, device: Device) => void;
+  patchDeviceField: (index: number, field: keyof Device, value: string) => void;
+  bulkUpdateDevices: (indices: number[], patch: Partial<Device>) => void;
+  bulkDeleteDevices: (indices: number[]) => void;
   deleteDevice: (index: number) => void;
+  undoLastDeviceChange: () => string | null;
   importDevices: (devices: Device[]) => void;
   clearAllDevices: () => void;
   clearHistory: () => void;
@@ -196,6 +209,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   theme: initialTheme,
   activeTab: 'input',
   editingDeviceIndex: null,
+  duplicateSourceIndex: null,
+  undoStack: [],
   userEmail: null,
   isAuthenticated: false,
   isLocalMode: false,
@@ -222,6 +237,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   setActiveTab: (tab) => set({ activeTab: tab }),
   setEditingDeviceIndex: (idx) => set({ editingDeviceIndex: idx }),
+  setDuplicateSourceIndex: (idx) => set({ duplicateSourceIndex: idx }),
 
   setAuthState: (userEmail, authChecking = false) =>
     set((state) => ({
@@ -292,6 +308,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     const normalized = normalizeDevice(device);
     set((s) => {
       const prev = s.devices[index] || normalized;
+      const undoStack = [...s.undoStack, { devices: s.devices, history: s.history, label: `تعديل ${prev.deviceName}` }].slice(-15);
       const entry = makeHistoryEntry('edit', prev);
       const updated = [...s.devices];
       updated[index] = normalized;
@@ -306,7 +323,90 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         printSettings: s.printSettings,
       };
       persistLocal(next);
-      return next;
+      return { ...next, undoStack };
+    });
+    void get().syncNowToFirebase();
+  },
+
+  patchDeviceField: (index, field, value) => {
+    set((s) => {
+      const current = s.devices[index];
+      if (!current) return s;
+      const nextValue =
+        field === 'maintenanceContract'
+          ? value.trim() || 'لا يوجد'
+          : field === 'notes'
+          ? value.trim() || '-'
+          : value.trim();
+      if ((current[field] || '') === nextValue) return s;
+
+      const undoStack = [...s.undoStack, { devices: s.devices, history: s.history, label: `تعديل سريع: ${current.deviceName}` }].slice(-15);
+      const updatedDevice = normalizeDevice({ ...current, [field]: nextValue });
+      const devices = [...s.devices];
+      devices[index] = updatedDevice;
+      const entry = makeHistoryEntry('edit', updatedDevice);
+      const history = [entry, ...s.history].slice(0, 200);
+      const next: PersistedPayload = {
+        devices,
+        history,
+        facilityName: s.facilityName,
+        logoUrl: s.logoUrl,
+        fieldNames: s.fieldNames,
+        printSettings: s.printSettings,
+      };
+      persistLocal(next);
+      return { ...next, undoStack };
+    });
+    void get().syncNowToFirebase();
+  },
+
+  bulkUpdateDevices: (indices, patch) => {
+    const idxSet = new Set(indices);
+    if (idxSet.size === 0) return;
+    set((s) => {
+      const undoStack = [...s.undoStack, { devices: s.devices, history: s.history, label: `تعديل جماعي (${idxSet.size} جهاز)` }].slice(-15);
+      const updated = s.devices.map((d, i) => (idxSet.has(i) ? normalizeDevice({ ...d, ...patch }) : d));
+      const devices = sortDevicesList(updated);
+      const entry = makeHistoryEntry('edit', {
+        deviceName: `تعديل جماعي (${idxSet.size} جهاز)`,
+        department: patch.department || 'أقسام متعددة',
+      });
+      const history = [entry, ...s.history].slice(0, 200);
+      const next: PersistedPayload = {
+        devices,
+        history,
+        facilityName: s.facilityName,
+        logoUrl: s.logoUrl,
+        fieldNames: s.fieldNames,
+        printSettings: s.printSettings,
+      };
+      persistLocal(next);
+      return { ...next, undoStack };
+    });
+    void get().syncNowToFirebase();
+  },
+
+  bulkDeleteDevices: (indices) => {
+    const idxSet = new Set(indices);
+    if (idxSet.size === 0) return;
+    set((s) => {
+      const undoStack = [...s.undoStack, { devices: s.devices, history: s.history, label: `حذف ${idxSet.size} جهاز` }].slice(-15);
+      const devices = s.devices.filter((_, i) => !idxSet.has(i));
+      const entry = makeHistoryEntry('delete', {
+        deviceName: `حذف جماعي (${idxSet.size} جهاز)`,
+        department: 'قائمة الأجهزة',
+      });
+      const history = [entry, ...s.history].slice(0, 200);
+      const next: PersistedPayload = {
+        devices,
+        history,
+        facilityName: s.facilityName,
+        logoUrl: s.logoUrl,
+        fieldNames: s.fieldNames,
+        printSettings: s.printSettings,
+      };
+      persistLocal(next);
+      return { ...next, undoStack };
     });
     void get().syncNowToFirebase();
   },
@@ -315,6 +415,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     set((s) => {
       const target = s.devices[index];
       if (!target) return s;
+      const undoStack = [...s.undoStack, { devices: s.devices, history: s.history, label: `حذف ${target.deviceName}` }].slice(-15);
       const entry = makeHistoryEntry('delete', target);
       const devices = s.devices.filter((_, idx) => idx !== index);
       const history = [entry, ...s.history].slice(0, 200);
@@ -327,9 +428,32 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         printSettings: s.printSettings,
       };
       persistLocal(next);
-      return next;
+      return { ...next, undoStack };
     });
     void get().syncNowToFirebase();
+  },
+
+  undoLastDeviceChange: () => {
+    const stack = get().undoStack;
+    if (stack.length === 0) return null;
+    const last = stack[stack.length - 1];
+    set((s) => {
+      const next: PersistedPayload = {
+        devices: last.devices,
+        history: last.history,
+        facilityName: s.facilityName,
+        logoUrl: s.logoUrl,
+        fieldNames: s.fieldNames,
+        printSettings: s.printSettings,
+      };
+      persistLocal(next);
+      return {
+        ...next,
+        undoStack: s.undoStack.slice(0, -1),
+      };
+    });
+    void get().syncNowToFirebase();
+    return last.label;
   },
 
   importDevices: (imported) => {
@@ -357,6 +481,9 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   clearAllDevices: () => {
     set((s) => {
+      const undoStack = s.devices.length
+        ? [...s.undoStack, { devices: s.devices, history: s.history, label: `مسح الكل (${s.devices.length} جهاز)` }].slice(-15)
+        : s.undoStack;
       const next: PersistedPayload = {
         devices: [],
         history: s.history,
@@ -366,7 +493,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         printSettings: s.printSettings,
       };
       persistLocal(next);
-      return next;
+      return { ...next, undoStack };
     });
     void get().syncNowToFirebase();
   },
