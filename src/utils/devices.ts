@@ -115,6 +115,12 @@ export const DEFAULT_LABEL_SETTINGS: LabelSettings = {
   watermarkMode: 'per-label',
   watermarkText: '',
   watermarkOpacity: 12,
+  watermarkRotation: -25,
+  watermarkScale: 65,
+  labelRatio: 'auto',
+  labelMinHeightMm: 0,
+  labelCustomWidth: 100,
+  labelCustomHeight: 50,
   visibleFields: {
     indexNumber: false,
     department: true,
@@ -128,6 +134,28 @@ export const DEFAULT_LABEL_SETTINGS: LabelSettings = {
     notes: true,
   },
 };
+
+export function getLabelAspectRatioCss(ls: LabelSettings): string | undefined {
+  switch (ls.labelRatio) {
+    case '2:1':
+      return '2 / 1';
+    case '16:9':
+      return '16 / 9';
+    case '4:3':
+      return '4 / 3';
+    case '1:1':
+      return '1 / 1';
+    case '3:4':
+      return '3 / 4';
+    case 'custom': {
+      const w = Math.max(10, Number(ls.labelCustomWidth) || 100);
+      const h = Math.max(10, Number(ls.labelCustomHeight) || 50);
+      return `${w} / ${h}`;
+    }
+    default:
+      return undefined;
+  }
+}
 
 export function normalizeDevice(d: Partial<Device>): Device {
   const photos = Array.isArray(d.photos)

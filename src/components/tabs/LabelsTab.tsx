@@ -19,12 +19,14 @@ import type {
   LabelOrientation,
   LabelPaperSize,
   LabelPreset,
+  LabelRatioPreset,
   LabelVisibleFields,
   LabelWatermarkMode,
 } from '../../types';
 import {
   DEFAULT_LABEL_SETTINGS,
   adjustColor,
+  getLabelAspectRatioCss,
   isBadCondition,
   isGoodCondition,
 } from '../../utils/devices';
@@ -160,6 +162,9 @@ export function LabelsTab() {
   const wmImage = printSettings.showWatermark && printSettings.watermark ? printSettings.watermark : '';
   const wmText = ls.watermarkText?.trim() || '';
   const wmOpacity = (ls.watermarkOpacity ?? printSettings.watermarkOpacity ?? 12) / 100;
+  const wmRotation = ls.watermarkRotation ?? -25;
+  const wmScale = ls.watermarkScale ?? 65;
+  const aspectRatioCss = getLabelAspectRatioCss(ls);
   const hasWmContent = Boolean(wmImage || wmText);
   const showPageWm = hasWmContent && (ls.watermarkMode === 'page' || ls.watermarkMode === 'both');
   const showPerLabelWm =
@@ -515,6 +520,100 @@ export function LabelsTab() {
             </div>
           </div>
 
+          {/* Label Aspect Ratio & Height */}
+          <div className="pt-3 border-t space-y-3" style={{ borderColor: 'var(--border)' }}>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <label className="text-xs font-extrabold">📐 نسبة أبعاد الملصق (Label Ratio)</label>
+              <span className="text-[11px]" style={{ color: 'var(--text-light)' }}>
+                {ls.labelRatio === 'auto'
+                  ? 'تلقائي حسب المحتوى'
+                  : ls.labelRatio === 'custom'
+                  ? `مخصص (${ls.labelCustomWidth} : ${ls.labelCustomHeight})`
+                  : `نسبة ${ls.labelRatio}`}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { id: 'auto', label: 'تلقائي' },
+                  { id: '2:1', label: '2:1 (شريط عريض)' },
+                  { id: '16:9', label: '16:9 (عريض)' },
+                  { id: '4:3', label: '4:3 (قياسي)' },
+                  { id: '1:1', label: '1:1 (مربع)' },
+                  { id: '3:4', label: '3:4 (طولي)' },
+                  { id: 'custom', label: 'مخصص (W:H)' },
+                ] as { id: LabelRatioPreset; label: string }[]
+              ).map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => updateLabelSettings({ labelRatio: r.id })}
+                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer"
+                  style={
+                    ls.labelRatio === r.id
+                      ? { background: 'var(--primary)', borderColor: 'var(--primary)', color: '#fff' }
+                      : { borderColor: 'var(--border)', color: 'var(--text-light)', background: 'var(--bg)' }
+                  }
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              {ls.labelRatio === 'custom' && (
+                <>
+                  <div>
+                    <label className="block text-xs font-bold mb-1">نسبة العرض (W)</label>
+                    <input
+                      type="number"
+                      min={10}
+                      max={500}
+                      value={ls.labelCustomWidth ?? 100}
+                      onChange={(e) =>
+                        updateLabelSettings({ labelCustomWidth: Number(e.target.value) || 100 })
+                      }
+                      className="w-full px-3 py-1.5 rounded-xl text-xs sm:text-sm theme-input font-num"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mb-1">نسبة الارتفاع (H)</label>
+                    <input
+                      type="number"
+                      min={10}
+                      max={500}
+                      value={ls.labelCustomHeight ?? 50}
+                      onChange={(e) =>
+                        updateLabelSettings({ labelCustomHeight: Number(e.target.value) || 50 })
+                      }
+                      className="w-full px-3 py-1.5 rounded-xl text-xs sm:text-sm theme-input font-num"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold mb-1">
+                  أقل ارتفاع للملصق:{' '}
+                  <span className="font-num">
+                    {ls.labelMinHeightMm > 0 ? `${ls.labelMinHeightMm}mm` : 'تلقائي'}
+                  </span>
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={ls.labelMinHeightMm ?? 0}
+                  onChange={(e) => updateLabelSettings({ labelMinHeightMm: Number(e.target.value) })}
+                  className="w-full"
+                  style={{ accentColor: 'var(--primary)' }}
+                />
+              </div>
+            </div>
+          </div>
+
           {/* Custom Badge Text + Display Switches */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
             <div>
@@ -672,6 +771,61 @@ export function LabelsTab() {
                 />
               </div>
             </div>
+
+            {/* Rotation & Size Controls */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
+                  <label className="text-xs font-bold">
+                    زاوية الدوران: <span className="font-num" dir="ltr">{wmRotation}°</span>
+                  </label>
+                  <div className="flex items-center gap-1">
+                    {([0, -25, -45, 45, 90] as const).map((deg) => (
+                      <button
+                        key={deg}
+                        type="button"
+                        onClick={() => updateLabelSettings({ watermarkRotation: deg })}
+                        className="px-1.5 py-0.5 rounded text-[10px] font-bold border font-num cursor-pointer"
+                        dir="ltr"
+                        style={
+                          wmRotation === deg
+                            ? { background: 'var(--primary)', borderColor: 'var(--primary)', color: '#fff' }
+                            : { borderColor: 'var(--border)', color: 'var(--text-light)' }
+                        }
+                      >
+                        {deg}°
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={-90}
+                  max={90}
+                  step={5}
+                  value={wmRotation}
+                  onChange={(e) => updateLabelSettings({ watermarkRotation: Number(e.target.value) })}
+                  className="w-full"
+                  style={{ accentColor: 'var(--primary)' }}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold mb-1">
+                  حجم العلامة المائية: <span className="font-num">{wmScale}%</span>
+                </label>
+                <input
+                  type="range"
+                  min={30}
+                  max={100}
+                  step={5}
+                  value={wmScale}
+                  onChange={(e) => updateLabelSettings({ watermarkScale: Number(e.target.value) })}
+                  className="w-full"
+                  style={{ accentColor: 'var(--primary)' }}
+                />
+              </div>
+            </div>
           </div>
 
           {/* Visible Fields Checkboxes */}
@@ -732,14 +886,22 @@ export function LabelsTab() {
           {showPageWm && (
             <div
               className="absolute inset-0 flex items-center justify-center pointer-events-none z-20"
-              style={{ opacity: wmOpacity, transform: 'rotate(-25deg)' }}
+              style={{ opacity: wmOpacity, transform: `rotate(${wmRotation}deg)` }}
             >
               {wmImage ? (
-                <img src={wmImage} alt="" className="max-w-[280px] max-h-[280px] object-contain" />
+                <img
+                  src={wmImage}
+                  alt=""
+                  className="object-contain"
+                  style={{
+                    maxWidth: `${Math.round(280 * (wmScale / 65))}px`,
+                    maxHeight: `${Math.round(280 * (wmScale / 65))}px`,
+                  }}
+                />
               ) : (
                 <span
-                  className="text-3xl sm:text-4xl font-black whitespace-nowrap select-none"
-                  style={{ color: pColor }}
+                  className="font-black whitespace-nowrap select-none"
+                  style={{ color: pColor, fontSize: `${Math.round(34 * (wmScale / 65))}px` }}
                 >
                   {wmText}
                 </span>
@@ -797,8 +959,10 @@ export function LabelsTab() {
                       ? '#cbd5e1'
                       : pColor,
                     fontSize: `${ls.fontSize}px`,
+                    aspectRatio: aspectRatioCss,
+                    minHeight: ls.labelMinHeightMm > 0 ? `${ls.labelMinHeightMm}mm` : undefined,
                   }}
-                  className={`relative overflow-hidden bg-white cursor-pointer transition hover:shadow-md ${
+                  className={`relative overflow-hidden bg-white cursor-pointer transition hover:shadow-md flex flex-col justify-between ${
                     ls.preset === 'modern' ? 'p-0' : padClass
                   } ${isSelected ? 'ring-2 ring-emerald-500 ring-offset-2' : ''}`}
                 >
@@ -818,14 +982,22 @@ export function LabelsTab() {
                   {showPerLabelWm && (
                     <div
                       className="absolute inset-0 flex items-center justify-center pointer-events-none z-10"
-                      style={{ opacity: wmOpacity, transform: 'rotate(-22deg)' }}
+                      style={{ opacity: wmOpacity, transform: `rotate(${wmRotation}deg)` }}
                     >
                       {wmImage ? (
-                        <img src={wmImage} alt="" className="max-w-[65%] max-h-[65%] object-contain" />
+                        <img
+                          src={wmImage}
+                          alt=""
+                          className="object-contain"
+                          style={{ maxWidth: `${wmScale}%`, maxHeight: `${wmScale}%` }}
+                        />
                       ) : (
                         <span
                           className="font-black whitespace-nowrap select-none text-center"
-                          style={{ color: pColor, fontSize: `${Math.max(ls.fontSize + 6, 15)}px` }}
+                          style={{
+                            color: pColor,
+                            fontSize: `${Math.round(Math.max(ls.fontSize + 6, 15) * (wmScale / 65))}px`,
+                          }}
                         >
                           {wmText}
                         </span>

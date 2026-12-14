@@ -31,6 +31,7 @@ export type LabelPaperSize = 'A4' | 'Letter' | 'Sticker100x50' | 'Sticker80x40';
 export type LabelOrientation = 'portrait' | 'landscape';
 export type LabelBorderStyle = 'solid' | 'dashed' | 'double' | 'none';
 export type LabelWatermarkMode = 'none' | 'page' | 'per-label' | 'both';
+export type LabelRatioPreset = 'auto' | '2:1' | '16:9' | '4:3' | '1:1' | '3:4' | 'custom';
 
 export interface LabelVisibleFields {
   indexNumber: boolean;
@@ -69,6 +70,12 @@ export interface LabelSettings {
   watermarkMode: LabelWatermarkMode;
   watermarkText: string;
   watermarkOpacity: number;
+  watermarkRotation: number;
+  watermarkScale: number;
+  labelRatio: LabelRatioPreset;
+  labelMinHeightMm: number;
+  labelCustomWidth: number;
+  labelCustomHeight: number;
   visibleFields: LabelVisibleFields;
 }
 

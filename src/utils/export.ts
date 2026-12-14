@@ -4,6 +4,7 @@ import {
   DEFAULT_LABEL_SETTINGS,
   adjustColor,
   escapeHtml,
+  getLabelAspectRatioCss,
   isBadCondition,
   isGoodCondition,
   normalizeCondition,
@@ -322,6 +323,8 @@ export function printLabelsWindow(
       : '';
 
   const wmOpacity = (ls.watermarkOpacity ?? ps.watermarkOpacity ?? 12) / 100;
+  const wmRotation = ls.watermarkRotation ?? -25;
+  const wmScale = ls.watermarkScale ?? 65;
   const wmImage = ps.showWatermark && ps.watermark ? ps.watermark : '';
   const wmText = ls.watermarkText?.trim() || '';
   const hasWmContent = Boolean(wmImage || wmText);
@@ -330,16 +333,24 @@ export function printLabelsWindow(
   const showPerLabelWm =
     hasWmContent && (ls.watermarkMode === 'per-label' || ls.watermarkMode === 'both');
 
+  const aspectCss = getLabelAspectRatioCss(ls);
+  const labelRatioCss = [
+    aspectCss ? `aspect-ratio:${aspectCss}` : '',
+    ls.labelMinHeightMm > 0 ? `min-height:${ls.labelMinHeightMm}mm` : '',
+  ]
+    .filter(Boolean)
+    .join(';');
+
   const watermarkCSS = showPageWm
-    ? `.watermark{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-35deg);opacity:${wmOpacity};z-index:50;pointer-events:none;text-align:center}
-       .watermark img{max-width:320px;max-height:320px;display:block;margin:0 auto}
-       .watermark-text{font-size:38px;font-weight:900;color:${pColor};white-space:nowrap;letter-spacing:1px}`
+    ? `.watermark{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(${wmRotation}deg);opacity:${wmOpacity};z-index:50;pointer-events:none;text-align:center}
+       .watermark img{max-width:${Math.round(320 * (wmScale / 65))}px;max-height:${Math.round(320 * (wmScale / 65))}px;display:block;margin:0 auto}
+       .watermark-text{font-size:${Math.round(38 * (wmScale / 65))}px;font-weight:900;color:${pColor};white-space:nowrap;letter-spacing:1px}`
     : '';
 
   const perLabelWatermarkCSS = showPerLabelWm
-    ? `.label-watermark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:20;opacity:${wmOpacity};transform:rotate(-25deg)}
-       .label-watermark img{max-width:65%;max-height:65%;object-fit:contain}
-       .label-watermark-text{font-size:${Math.max(ls.fontSize + 7, 16)}px;font-weight:900;color:${pColor};white-space:nowrap;text-align:center}`
+    ? `.label-watermark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:20;opacity:${wmOpacity};transform:rotate(${wmRotation}deg)}
+       .label-watermark img{max-width:${wmScale}%;max-height:${wmScale}%;object-fit:contain}
+       .label-watermark-text{font-size:${Math.round(Math.max(ls.fontSize + 7, 16) * (wmScale / 65))}px;font-weight:900;color:${pColor};white-space:nowrap;text-align:center}`
     : '';
 
   const buildWmInner = (isPerLabel: boolean) => {
@@ -433,7 +444,7 @@ export function printLabelsWindow(
       .print-header h2{font-size:16px;font-weight:800}
       .print-footer{text-align:center;margin-top:12px;font-size:10px;color:#718096;border-top:1px solid #e2e8f0;padding-top:8px;position:relative;z-index:1}
       .labels-grid{display:grid;grid-template-columns:repeat(${ls.columns},1fr);gap:${ls.gapMm}mm;position:relative;z-index:1}
-      .device-label{border:${borderCss};border-radius:${ls.borderRadius}px;padding:${paddingPx};position:relative;overflow:hidden;page-break-inside:avoid;break-inside:avoid;background:#fff}
+      .device-label{border:${borderCss};border-radius:${ls.borderRadius}px;padding:${paddingPx};position:relative;overflow:hidden;page-break-inside:avoid;break-inside:avoid;background:#fff;display:flex;flex-direction:column;justify-content:space-between;${labelRatioCss}}
       ${stripeCSS}
       .label-facility{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;padding-bottom:4px;border-bottom:1px dashed #e2e8f0;font-size:${Math.max(ls.fontSize - 2, 8)}px;color:#475569;font-weight:700}
       .lf-brand{display:flex;align-items:center;gap:4px}
