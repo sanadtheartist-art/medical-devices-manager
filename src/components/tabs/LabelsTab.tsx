@@ -26,7 +26,7 @@ import type {
 import {
   DEFAULT_LABEL_SETTINGS,
   adjustColor,
-  getLabelAspectRatioCss,
+  getLabelRatioLayout,
   isBadCondition,
   isGoodCondition,
 } from '../../utils/devices';
@@ -164,7 +164,8 @@ export function LabelsTab() {
   const wmOpacity = (ls.watermarkOpacity ?? printSettings.watermarkOpacity ?? 12) / 100;
   const wmRotation = ls.watermarkRotation ?? -25;
   const wmScale = ls.watermarkScale ?? 65;
-  const aspectRatioCss = getLabelAspectRatioCss(ls);
+  const ratioLayout = getLabelRatioLayout(ls);
+  const aspectRatioCss = ratioLayout.aspectRatioCss;
   const hasWmContent = Boolean(wmImage || wmText);
   const showPageWm = hasWmContent && (ls.watermarkMode === 'page' || ls.watermarkMode === 'both');
   const showPerLabelWm =
@@ -938,12 +939,6 @@ export function LabelsTab() {
               const condBad = isBadCondition(d.condition);
               const condBg = condGood ? '#dcfce7' : condBad ? '#ffe4e6' : '#fef3c7';
               const condFg = condGood ? '#166534' : condBad ? '#9f1239' : '#92400e';
-              const padClass =
-                ls.density === 'compact'
-                  ? 'p-2.5'
-                  : ls.density === 'spacious'
-                  ? 'p-4'
-                  : 'p-3';
 
               return (
                 <div
@@ -958,13 +953,14 @@ export function LabelsTab() {
                       : ls.preset === 'minimal'
                       ? '#cbd5e1'
                       : pColor,
-                    fontSize: `${ls.fontSize}px`,
+                    fontSize: `${ratioLayout.fontSizePx}px`,
+                    padding: ls.preset === 'modern' ? 0 : ratioLayout.paddingCss,
                     aspectRatio: aspectRatioCss,
                     minHeight: ls.labelMinHeightMm > 0 ? `${ls.labelMinHeightMm}mm` : undefined,
                   }}
                   className={`relative overflow-hidden bg-white cursor-pointer transition hover:shadow-md flex flex-col justify-between ${
-                    ls.preset === 'modern' ? 'p-0' : padClass
-                  } ${isSelected ? 'ring-2 ring-emerald-500 ring-offset-2' : ''}`}
+                    isSelected ? 'ring-2 ring-emerald-500 ring-offset-2' : ''
+                  }`}
                 >
                   {/* Selection indicator */}
                   <div className="absolute top-1.5 left-1.5 z-10">
@@ -1040,24 +1036,31 @@ export function LabelsTab() {
 
                   {/* Label Header */}
                   <div
-                    className={`flex items-center justify-between gap-2 ${
+                    className={`flex items-center justify-between gap-2 shrink-0 ${
                       ls.preset === 'modern'
-                        ? 'px-3 py-2 text-white'
+                        ? 'text-white'
                         : ls.preset === 'official'
-                        ? 'pb-1.5 mb-2 border-b-2'
+                        ? 'pb-1 border-b-2'
                         : ls.preset === 'minimal'
-                        ? 'pb-1 mb-1.5 border-b border-slate-300'
-                        : 'mb-2'
-                    } ${ls.showAccentStripe && ls.preset === 'classic' ? 'pr-2' : ''}`}
-                    style={
-                      ls.preset === 'modern'
-                        ? { background: `linear-gradient(135deg, ${pColor}, ${pColorDark})` }
-                        : ls.preset === 'official'
-                        ? { borderColor: pColor }
-                        : undefined
-                    }
+                        ? 'pb-1 border-b border-slate-300'
+                        : ''
+                    } ${ratioLayout.isWide ? 'mb-1' : 'mb-1.5'} ${
+                      ls.showAccentStripe && ls.preset === 'classic' ? 'pr-2' : ''
+                    }`}
+                    style={{
+                      padding: ls.preset === 'modern' ? ratioLayout.modernHeaderPadCss : undefined,
+                      marginBottom: ls.preset === 'modern' ? 0 : undefined,
+                      background:
+                        ls.preset === 'modern'
+                          ? `linear-gradient(135deg, ${pColor}, ${pColorDark})`
+                          : undefined,
+                      borderColor: ls.preset === 'official' ? pColor : undefined,
+                    }}
                   >
-                    <span className="font-extrabold truncate pl-5" style={{ fontSize: `${Math.max(ls.fontSize + 2, 12)}px` }}>
+                    <span
+                      className="font-extrabold truncate pl-5"
+                      style={{ fontSize: `${ratioLayout.titleSizePx}px` }}
+                    >
                       {vf.indexNumber && (
                         <span
                           className="font-black ml-1"
@@ -1073,7 +1076,7 @@ export function LabelsTab() {
                       <span
                         className="px-2 py-0.5 rounded-full font-bold shrink-0"
                         style={{
-                          fontSize: `${Math.max(ls.fontSize - 2, 9)}px`,
+                          fontSize: `${Math.max(ratioLayout.fontSizePx - 2, 8)}px`,
                           background:
                             ls.preset === 'modern'
                               ? 'rgba(255,255,255,0.22)'
@@ -1088,68 +1091,135 @@ export function LabelsTab() {
                     )}
                   </div>
 
-                  {/* Body */}
+                  {/* Body (Adaptive to Label Ratio) */}
                   <div
-                    className={`space-y-1 ${ls.preset === 'modern' ? padClass : ''} ${
-                      ls.showAccentStripe && ls.preset === 'classic' ? 'pr-2' : ''
-                    }`}
+                    className={`flex-1 min-h-0 grid ${
+                      ratioLayout.bodyCols === 2 ? 'grid-cols-2' : 'grid-cols-1'
+                    } ${ls.showAccentStripe && ls.preset === 'classic' ? 'pr-2' : ''}`}
+                    style={{
+                      padding: ls.preset === 'modern' ? ratioLayout.paddingCss : undefined,
+                      columnGap: '8px',
+                      rowGap: `${ratioLayout.rowGapPx}px`,
+                      alignContent: aspectRatioCss ? 'space-evenly' : 'start',
+                    }}
                   >
-                    {vf.brand && <LabelRow k={fieldNames.brand} v={d.brand || '—'} />}
-                    {vf.model && <LabelRow k={fieldNames.model} v={d.model || '—'} />}
+                    {vf.brand && (
+                      <LabelRow
+                        k={fieldNames.brand}
+                        v={d.brand || '—'}
+                        keyMinWidth={ratioLayout.keyMinWidthPx}
+                      />
+                    )}
+                    {vf.model && (
+                      <LabelRow
+                        k={fieldNames.model}
+                        v={d.model || '—'}
+                        keyMinWidth={ratioLayout.keyMinWidthPx}
+                      />
+                    )}
 
                     {vf.serialNumber &&
                       (ls.highlightSerial ? (
-                        <div className="flex items-center justify-between gap-2 bg-slate-50 border border-dashed border-slate-400 rounded-md px-2 py-0.5">
+                        <div className="col-span-full flex items-center justify-between gap-2 bg-slate-50 border border-dashed border-slate-400 rounded-md px-2 py-0.5">
                           <span className="text-slate-500 font-bold">{fieldNames.serialNumber}:</span>
                           <span className="font-mono font-extrabold text-slate-900">
                             {d.serialNumber || '—'}
                           </span>
                         </div>
                       ) : (
-                        <LabelRow k={fieldNames.serialNumber} v={d.serialNumber || '—'} />
+                        <LabelRow
+                          k={fieldNames.serialNumber}
+                          v={d.serialNumber || '—'}
+                          keyMinWidth={ratioLayout.keyMinWidthPx}
+                        />
                       ))}
 
-                    {(vf.originCountry || vf.supplyDate) && (
-                      <div className={`grid gap-2 ${vf.originCountry && vf.supplyDate ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    {ratioLayout.isWide ? (
+                      <>
                         {vf.originCountry && (
-                          <LabelRow k={fieldNames.originCountry} v={d.originCountry || '—'} />
+                          <LabelRow
+                            k={fieldNames.originCountry}
+                            v={d.originCountry || '—'}
+                            keyMinWidth={ratioLayout.keyMinWidthPx}
+                          />
                         )}
                         {vf.supplyDate && (
-                          <LabelRow k={fieldNames.supplyDate} v={d.supplyDate || '—'} />
+                          <LabelRow
+                            k={fieldNames.supplyDate}
+                            v={d.supplyDate || '—'}
+                            keyMinWidth={ratioLayout.keyMinWidthPx}
+                          />
                         )}
-                      </div>
+                      </>
+                    ) : (
+                      (vf.originCountry || vf.supplyDate) && (
+                        <div
+                          className={`grid gap-2 ${
+                            vf.originCountry && vf.supplyDate ? 'grid-cols-2' : 'grid-cols-1'
+                          }`}
+                        >
+                          {vf.originCountry && (
+                            <LabelRow
+                              k={fieldNames.originCountry}
+                              v={d.originCountry || '—'}
+                              keyMinWidth={ratioLayout.keyMinWidthPx}
+                            />
+                          )}
+                          {vf.supplyDate && (
+                            <LabelRow
+                              k={fieldNames.supplyDate}
+                              v={d.supplyDate || '—'}
+                              keyMinWidth={ratioLayout.keyMinWidthPx}
+                            />
+                          )}
+                        </div>
+                      )
                     )}
 
                     {vf.maintenanceContract && (
                       <LabelRow
                         k={fieldNames.maintenanceContract}
                         v={d.maintenanceContract || 'لا يوجد'}
+                        keyMinWidth={ratioLayout.keyMinWidthPx}
                       />
                     )}
 
                     {vf.condition &&
                       (ls.showConditionBadge ? (
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="font-semibold text-slate-500 shrink-0">
+                        <div className="flex items-baseline gap-1.5 min-w-0">
+                          <span
+                            className="font-semibold text-slate-500 shrink-0"
+                            style={{ minWidth: `${ratioLayout.keyMinWidthPx}px` }}
+                          >
                             {fieldNames.condition}:
                           </span>
                           <span
-                            className="px-2 py-0.5 rounded-full font-extrabold"
+                            className="px-2 py-0.5 rounded-full font-extrabold truncate"
                             style={{
                               background: condBg,
                               color: condFg,
-                              fontSize: `${Math.max(ls.fontSize - 1, 9)}px`,
+                              fontSize: `${Math.max(ratioLayout.fontSizePx - 1, 8)}px`,
                             }}
                           >
                             {d.condition || '—'}
                           </span>
                         </div>
                       ) : (
-                        <LabelRow k={fieldNames.condition} v={d.condition || '—'} />
+                        <LabelRow
+                          k={fieldNames.condition}
+                          v={d.condition || '—'}
+                          keyMinWidth={ratioLayout.keyMinWidthPx}
+                        />
                       ))}
 
                     {vf.notes && d.notes && d.notes !== '-' && (
-                      <LabelRow k={fieldNames.notes} v={d.notes} />
+                      <div className="col-span-full">
+                        <LabelRow
+                          k={fieldNames.notes}
+                          v={d.notes}
+                          keyMinWidth={ratioLayout.keyMinWidthPx}
+                        />
+                      </div>
                     )}
                   </div>
                 </div>
@@ -1168,10 +1238,23 @@ export function LabelsTab() {
   );
 }
 
-function LabelRow({ k, v }: { k: string; v: string }) {
+function LabelRow({
+  k,
+  v,
+  keyMinWidth = 56,
+}: {
+  k: string;
+  v: string;
+  keyMinWidth?: number;
+}) {
   return (
-    <div className="flex items-baseline gap-1.5">
-      <span className="font-semibold text-slate-500 shrink-0 min-w-[60px]">{k}:</span>
+    <div className="flex items-baseline gap-1 min-w-0">
+      <span
+        className="font-semibold text-slate-500 shrink-0"
+        style={{ minWidth: `${keyMinWidth}px` }}
+      >
+        {k}:
+      </span>
       <span className="font-bold text-slate-800 truncate">{v}</span>
     </div>
   );

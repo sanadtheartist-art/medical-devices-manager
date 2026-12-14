@@ -4,7 +4,7 @@ import {
   DEFAULT_LABEL_SETTINGS,
   adjustColor,
   escapeHtml,
-  getLabelAspectRatioCss,
+  getLabelRatioLayout,
   isBadCondition,
   isGoodCondition,
   normalizeCondition,
@@ -305,9 +305,11 @@ export function printLabelsWindow(
       ? '80mm 40mm'
       : `${ls.pageSize} ${ls.orientation}`;
 
-  const paddingPx = ls.density === 'compact' ? '7px 9px' : ls.density === 'spacious' ? '14px 16px' : '10px 12px';
-  const rowGapPx = ls.density === 'compact' ? '3px' : ls.density === 'spacious' ? '7px' : '5px';
-  const titleSize = Math.max(ls.fontSize + 2, 12);
+  const ratioLayout = getLabelRatioLayout(ls);
+  const paddingPx = ratioLayout.paddingCss;
+  const rowGapPx = `${ratioLayout.rowGapPx}px`;
+  const titleSize = ratioLayout.titleSizePx;
+  const bodyFontSize = ratioLayout.fontSizePx;
   const borderCss =
     ls.borderStyle === 'none' || ls.borderWidth === 0
       ? 'none'
@@ -333,9 +335,8 @@ export function printLabelsWindow(
   const showPerLabelWm =
     hasWmContent && (ls.watermarkMode === 'per-label' || ls.watermarkMode === 'both');
 
-  const aspectCss = getLabelAspectRatioCss(ls);
   const labelRatioCss = [
-    aspectCss ? `aspect-ratio:${aspectCss}` : '',
+    ratioLayout.aspectRatioCss ? `aspect-ratio:${ratioLayout.aspectRatioCss}` : '',
     ls.labelMinHeightMm > 0 ? `min-height:${ls.labelMinHeightMm}mm` : '',
   ]
     .filter(Boolean)
@@ -385,7 +386,7 @@ export function printLabelsWindow(
 
       const serialHtml = vf.serialNumber
         ? ls.highlightSerial
-          ? `<div class="serial-box"><span class="sb-key">${escapeHtml(fn.serialNumber)}:</span><span class="sb-val">${escapeHtml(d.serialNumber || '—')}</span></div>`
+          ? `<div class="serial-box span-full"><span class="sb-key">${escapeHtml(fn.serialNumber)}:</span><span class="sb-val">${escapeHtml(d.serialNumber || '—')}</span></div>`
           : `<div class="label-field"><span class="lf-key">${escapeHtml(fn.serialNumber)}:</span><span class="lf-val">${escapeHtml(d.serialNumber || '—')}</span></div>`
         : '';
 
@@ -400,6 +401,11 @@ export function printLabelsWindow(
           `<div class="label-field"><span class="lf-key">${escapeHtml(fn.supplyDate)}:</span><span class="lf-val">${escapeHtml(d.supplyDate || '—')}</span></div>`
         );
       }
+      const originAndDateHtml = ratioLayout.isWide
+        ? halfFields.join('')
+        : halfFields.length
+        ? `<div class="${halfFields.length === 2 ? 'label-half span-full' : ''}">${halfFields.join('')}</div>`
+        : '';
 
       const conditionHtml = vf.condition
         ? ls.showConditionBadge
@@ -419,10 +425,10 @@ export function printLabelsWindow(
         ${vf.brand ? `<div class="label-field"><span class="lf-key">${escapeHtml(fn.brand)}:</span><span class="lf-val">${escapeHtml(d.brand || '—')}</span></div>` : ''}
         ${vf.model ? `<div class="label-field"><span class="lf-key">${escapeHtml(fn.model)}:</span><span class="lf-val">${escapeHtml(d.model || '—')}</span></div>` : ''}
         ${serialHtml}
-        ${halfFields.length ? `<div class="${halfFields.length === 2 ? 'label-half' : ''}">${halfFields.join('')}</div>` : ''}
+        ${originAndDateHtml}
         ${vf.maintenanceContract ? `<div class="label-field"><span class="lf-key">${escapeHtml(fn.maintenanceContract)}:</span><span class="lf-val">${escapeHtml(d.maintenanceContract || 'لا يوجد')}</span></div>` : ''}
         ${conditionHtml}
-        ${vf.notes && d.notes && d.notes !== '-' ? `<div class="label-field"><span class="lf-key">${escapeHtml(fn.notes)}:</span><span class="lf-val">${escapeHtml(d.notes)}</span></div>` : ''}
+        ${vf.notes && d.notes && d.notes !== '-' ? `<div class="label-field span-full"><span class="lf-key">${escapeHtml(fn.notes)}:</span><span class="lf-val">${escapeHtml(d.notes)}</span></div>` : ''}
       </div>
     </div>`;
     })
@@ -449,24 +455,25 @@ export function printLabelsWindow(
       .label-facility{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;padding-bottom:4px;border-bottom:1px dashed #e2e8f0;font-size:${Math.max(ls.fontSize - 2, 8)}px;color:#475569;font-weight:700}
       .lf-brand{display:flex;align-items:center;gap:4px}
       .lf-tag{background:${pColor}18;color:${pColor};padding:1px 6px;border-radius:999px;font-weight:800}
-      .label-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
-      .label-title{font-size:${titleSize}px;font-weight:800;line-height:1.25}
-      .label-num{font-size:${Math.max(ls.fontSize - 1, 9)}px;color:${pColor};font-weight:900}
-      .label-dept{font-size:${Math.max(ls.fontSize - 2, 9)}px;color:#fff;background:${pColor};padding:2px 8px;border-radius:20px;font-weight:700;white-space:nowrap}
-      .label-body{display:flex;flex-direction:column;gap:${rowGapPx}}
-      .label-field{display:flex;align-items:baseline;gap:4px;font-size:${ls.fontSize}px;line-height:1.35}
-      .lf-key{color:#64748b;font-weight:600;min-width:64px;flex-shrink:0}
-      .lf-val{color:#1e293b;font-weight:700;word-break:break-word}
+      .label-header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:${ratioLayout.isWide ? '4px' : '6px'};flex-shrink:0}
+      .label-title{font-size:${titleSize}px;font-weight:800;line-height:1.2}
+      .label-num{font-size:${Math.max(bodyFontSize - 1, 8)}px;color:${pColor};font-weight:900}
+      .label-dept{font-size:${Math.max(bodyFontSize - 2, 8)}px;color:#fff;background:${pColor};padding:2px 7px;border-radius:20px;font-weight:700;white-space:nowrap}
+      .label-body{flex:1;min-height:0;display:grid;grid-template-columns:${ratioLayout.bodyCols === 2 ? '1fr 1fr' : '1fr'};column-gap:8px;row-gap:${rowGapPx};align-content:${ratioLayout.aspectRatioCss ? 'space-evenly' : 'start'}}
+      .span-full{grid-column:1 / -1}
+      .label-field{display:flex;align-items:baseline;gap:4px;font-size:${bodyFontSize}px;line-height:1.25;min-width:0}
+      .lf-key{color:#64748b;font-weight:600;min-width:${ratioLayout.keyMinWidthPx}px;flex-shrink:0}
+      .lf-val{color:#1e293b;font-weight:700;word-break:break-word;overflow-wrap:anywhere}
       .label-half{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-      .serial-box{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:6px;padding:3px 7px;font-size:${ls.fontSize}px}
+      .serial-box{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:6px;padding:2px 6px;font-size:${bodyFontSize}px}
       .sb-key{color:#64748b;font-weight:700}
-      .sb-val{font-family:monospace;font-weight:800;letter-spacing:0.5px;color:#0f172a}
-      .cond-pill{display:inline-block;padding:1px 7px;border-radius:999px;font-weight:800;font-size:${Math.max(ls.fontSize - 1, 9)}px}
+      .sb-val{font-family:monospace;font-weight:800;letter-spacing:0.4px;color:#0f172a}
+      .cond-pill{display:inline-block;padding:1px 7px;border-radius:999px;font-weight:800;font-size:${Math.max(bodyFontSize - 1, 8)}px}
 
       /* Preset: Modern Header Band */
       .device-label.preset-modern{padding:0}
-      .device-label.preset-modern .label-facility{padding:5px 10px;margin-bottom:0;background:#f8fafc}
-      .device-label.preset-modern .label-header{background:linear-gradient(135deg,${pColor},${pColorDark});color:#fff;padding:7px 10px;margin-bottom:0}
+      .device-label.preset-modern .label-facility{padding:4px 9px;margin-bottom:0;background:#f8fafc}
+      .device-label.preset-modern .label-header{background:linear-gradient(135deg,${pColor},${pColorDark});color:#fff;padding:${ratioLayout.modernHeaderPadCss};margin-bottom:0}
       .device-label.preset-modern .label-num{color:#fff}
       .device-label.preset-modern .label-dept{background:rgba(255,255,255,0.22);color:#fff}
       .device-label.preset-modern .label-body{padding:${paddingPx}}

@@ -135,6 +135,20 @@ export const DEFAULT_LABEL_SETTINGS: LabelSettings = {
   },
 };
 
+export interface LabelRatioLayout {
+  aspectRatioCss: string | undefined;
+  numericRatio: number | undefined;
+  isWide: boolean;
+  isTall: boolean;
+  bodyCols: 1 | 2;
+  fontSizePx: number;
+  titleSizePx: number;
+  keyMinWidthPx: number;
+  paddingCss: string;
+  modernHeaderPadCss: string;
+  rowGapPx: number;
+}
+
 export function getLabelAspectRatioCss(ls: LabelSettings): string | undefined {
   switch (ls.labelRatio) {
     case '2:1':
@@ -155,6 +169,83 @@ export function getLabelAspectRatioCss(ls: LabelSettings): string | undefined {
     default:
       return undefined;
   }
+}
+
+export function getLabelRatioLayout(ls: LabelSettings): LabelRatioLayout {
+  const aspectRatioCss = getLabelAspectRatioCss(ls);
+  let numericRatio: number | undefined;
+  switch (ls.labelRatio) {
+    case '2:1':
+      numericRatio = 2;
+      break;
+    case '16:9':
+      numericRatio = 16 / 9;
+      break;
+    case '4:3':
+      numericRatio = 4 / 3;
+      break;
+    case '1:1':
+      numericRatio = 1;
+      break;
+    case '3:4':
+      numericRatio = 3 / 4;
+      break;
+    case 'custom': {
+      const w = Math.max(10, Number(ls.labelCustomWidth) || 100);
+      const h = Math.max(10, Number(ls.labelCustomHeight) || 50);
+      numericRatio = w / h;
+      break;
+    }
+    default:
+      numericRatio = undefined;
+  }
+
+  const isWide = numericRatio !== undefined && numericRatio >= 1.45;
+  const isTall = numericRatio !== undefined && numericRatio < 0.9;
+  const bodyCols: 1 | 2 = isWide ? 2 : 1;
+
+  const fontSizePx =
+    numericRatio !== undefined && numericRatio >= 1.75
+      ? Math.max(8, ls.fontSize - 1.5)
+      : numericRatio !== undefined && numericRatio >= 1.45
+      ? Math.max(8.5, ls.fontSize - 1)
+      : ls.fontSize;
+
+  const titleSizePx = Math.max(fontSizePx + 1.5, 10.5);
+  const keyMinWidthPx = isWide ? 42 : ls.density === 'compact' ? 50 : 62;
+
+  const paddingCss = isWide
+    ? '6px 9px'
+    : ls.density === 'compact'
+    ? '7px 9px'
+    : ls.density === 'spacious'
+    ? '14px 16px'
+    : '10px 12px';
+
+  const modernHeaderPadCss = isWide ? '4px 9px' : '7px 10px';
+  const rowGapPx = isWide
+    ? 2
+    : isTall
+    ? 7
+    : ls.density === 'compact'
+    ? 3
+    : ls.density === 'spacious'
+    ? 7
+    : 5;
+
+  return {
+    aspectRatioCss,
+    numericRatio,
+    isWide,
+    isTall,
+    bodyCols,
+    fontSizePx,
+    titleSizePx,
+    keyMinWidthPx,
+    paddingCss,
+    modernHeaderPadCss,
+    rowGapPx,
+  };
 }
 
 export function normalizeDevice(d: Partial<Device>): Device {
