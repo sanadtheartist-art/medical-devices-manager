@@ -30,6 +30,7 @@ export type LabelDensity = 'compact' | 'normal' | 'spacious';
 export type LabelPaperSize = 'A4' | 'Letter' | 'Sticker100x50' | 'Sticker80x40';
 export type LabelOrientation = 'portrait' | 'landscape';
 export type LabelBorderStyle = 'solid' | 'dashed' | 'double' | 'none';
+export type LabelWatermarkMode = 'none' | 'page' | 'per-label' | 'both';
 
 export interface LabelVisibleFields {
   indexNumber: boolean;
@@ -65,6 +66,9 @@ export interface LabelSettings {
   highlightSerial: boolean;
   showConditionBadge: boolean;
   customBadgeText: string;
+  watermarkMode: LabelWatermarkMode;
+  watermarkText: string;
+  watermarkOpacity: number;
   visibleFields: LabelVisibleFields;
 }
 

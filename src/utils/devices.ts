@@ -112,6 +112,9 @@ export const DEFAULT_LABEL_SETTINGS: LabelSettings = {
   highlightSerial: false,
   showConditionBadge: false,
   customBadgeText: '',
+  watermarkMode: 'page',
+  watermarkText: '',
+  watermarkOpacity: 12,
   visibleFields: {
     indexNumber: false,
     department: true,

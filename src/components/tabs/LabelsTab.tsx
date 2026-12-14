@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   ArrowCounterClockwise,
   CheckSquare,
+  Drop,
   MagnifyingGlass,
   PaintBrush,
   Printer,
   SlidersHorizontal,
   Square,
+  Trash,
+  UploadSimple,
 } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { useAppStore } from '../../store/useAppStore';
@@ -17,6 +20,7 @@ import type {
   LabelPaperSize,
   LabelPreset,
   LabelVisibleFields,
+  LabelWatermarkMode,
 } from '../../types';
 import {
   DEFAULT_LABEL_SETTINGS,
@@ -44,11 +48,35 @@ export function LabelsTab() {
   const ls = useAppStore((s) => s.labelSettings) ?? DEFAULT_LABEL_SETTINGS;
   const updateLabelSettings = useAppStore((s) => s.updateLabelSettings);
   const resetLabelSettings = useAppStore((s) => s.resetLabelSettings);
+  const updatePrintSettings = useAppStore((s) => s.updatePrintSettings);
 
   const [search, setSearch] = useState('');
   const [dept, setDept] = useState('');
   const [studioOpen, setStudioOpen] = useState(true);
   const [selectedSet, setSelectedSet] = useState<Set<number>>(() => new Set());
+  const wmFileRef = useRef<HTMLInputElement>(null);
+
+  const handleWatermarkUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('حجم الصورة يجب أن يكون أقل من 2MB');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const base64 = ev.target?.result;
+      if (typeof base64 === 'string') {
+        updatePrintSettings({ watermark: base64, showWatermark: true });
+        if (ls.watermarkMode === 'none') {
+          updateLabelSettings({ watermarkMode: 'per-label' });
+        }
+        toast.success('تم رفع صورة العلامة المائية');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const departments = useMemo(
     () =>
@@ -129,6 +157,13 @@ export function LabelsTab() {
   const pColorDark = adjustColor(pColor, -30);
   const facilityDisplay = printSettings.headerText || facilityName;
   const miniLogoSrc = printSettings.headerLogo || logoUrl;
+  const wmImage = printSettings.showWatermark && printSettings.watermark ? printSettings.watermark : '';
+  const wmText = ls.watermarkText?.trim() || '';
+  const wmOpacity = (ls.watermarkOpacity ?? printSettings.watermarkOpacity ?? 12) / 100;
+  const hasWmContent = Boolean(wmImage || wmText);
+  const showPageWm = hasWmContent && (ls.watermarkMode === 'page' || ls.watermarkMode === 'both');
+  const showPerLabelWm =
+    hasWmContent && (ls.watermarkMode === 'per-label' || ls.watermarkMode === 'both');
 
   const gridColsClass =
     ls.columns === 1
@@ -517,6 +552,113 @@ export function LabelsTab() {
             </div>
           </div>
 
+          {/* Watermark Controls */}
+          <div className="pt-3 border-t space-y-3" style={{ borderColor: 'var(--border)' }}>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <label className="text-xs font-extrabold flex items-center gap-1.5">
+                <Drop size={16} className="text-[var(--primary)]" weight="duotone" />
+                <span>العلامة المائية (Watermark)</span>
+              </label>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(
+                  [
+                    { id: 'none', label: 'بدون' },
+                    { id: 'page', label: 'على الصفحة' },
+                    { id: 'per-label', label: 'داخل كل ملصق' },
+                    { id: 'both', label: 'كلاهما' },
+                  ] as { id: LabelWatermarkMode; label: string }[]
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => updateLabelSettings({ watermarkMode: mode.id })}
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer"
+                    style={
+                      ls.watermarkMode === mode.id
+                        ? { background: 'var(--primary)', borderColor: 'var(--primary)', color: '#fff' }
+                        : { borderColor: 'var(--border)', color: 'var(--text-light)', background: 'var(--bg)' }
+                    }
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div>
+                <label className="block text-xs font-bold mb-1">نص العلامة المائية (اختياري)</label>
+                <input
+                  value={ls.watermarkText || ''}
+                  onChange={(e) => {
+                    const nextText = e.target.value;
+                    updateLabelSettings({
+                      watermarkText: nextText,
+                      watermarkMode:
+                        nextText.trim() && ls.watermarkMode === 'none'
+                          ? 'per-label'
+                          : ls.watermarkMode,
+                    });
+                  }}
+                  placeholder={`مثال: ${facilityDisplay}`}
+                  className="w-full px-3 py-2 rounded-xl text-xs sm:text-sm theme-input"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold mb-1">
+                  صورة العلامة المائية {printSettings.watermark ? '(مرفوعة ✓)' : '(غير مرفوعة)'}
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={wmFileRef}
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    onChange={handleWatermarkUpload}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => wmFileRef.current?.click()}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer"
+                    style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
+                  >
+                    <UploadSimple size={15} weight="bold" />
+                    <span>{printSettings.watermark ? 'تغيير الصورة' : 'رفع صورة'}</span>
+                  </button>
+                  {printSettings.watermark && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updatePrintSettings({ watermark: '' });
+                        toast.info('تم حذف صورة العلامة المائية');
+                      }}
+                      title="حذف صورة العلامة المائية"
+                      className="p-2 rounded-xl bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 cursor-pointer"
+                    >
+                      <Trash size={15} weight="bold" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold mb-1">
+                  شفافية العلامة المائية: <span className="font-num">{ls.watermarkOpacity ?? 12}%</span>
+                </label>
+                <input
+                  type="range"
+                  min={5}
+                  max={40}
+                  value={ls.watermarkOpacity ?? 12}
+                  onChange={(e) => updateLabelSettings({ watermarkOpacity: Number(e.target.value) })}
+                  className="w-full"
+                  style={{ accentColor: 'var(--primary)' }}
+                />
+              </div>
+            </div>
+          </div>
+
           {/* Visible Fields Checkboxes */}
           <div className="pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
             <label className="block text-xs font-bold mb-2">الحقول المعروضة على كل ملصق</label>
@@ -569,9 +711,26 @@ export function LabelsTab() {
         </div>
       ) : (
         <div
-          className="rounded-2xl p-4 sm:p-5 border bg-white text-slate-800 shadow-inner"
+          className="relative rounded-2xl p-4 sm:p-5 border bg-white text-slate-800 shadow-inner overflow-hidden"
           style={{ borderColor: 'var(--border)' }}
         >
+          {showPageWm && (
+            <div
+              className="absolute inset-0 flex items-center justify-center pointer-events-none z-20"
+              style={{ opacity: wmOpacity, transform: 'rotate(-25deg)' }}
+            >
+              {wmImage ? (
+                <img src={wmImage} alt="" className="max-w-[280px] max-h-[280px] object-contain" />
+              ) : (
+                <span
+                  className="text-3xl sm:text-4xl font-black whitespace-nowrap select-none"
+                  style={{ color: pColor }}
+                >
+                  {wmText}
+                </span>
+              )}
+            </div>
+          )}
           {ls.showPageHeader && (
             <div
               className="text-center mb-4 p-3 rounded-xl text-white"
@@ -639,6 +798,25 @@ export function LabelsTab() {
                       className="w-3.5 h-3.5 cursor-pointer"
                     />
                   </div>
+
+                  {/* Per-Label Watermark */}
+                  {showPerLabelWm && (
+                    <div
+                      className="absolute inset-0 flex items-center justify-center pointer-events-none z-10"
+                      style={{ opacity: wmOpacity, transform: 'rotate(-22deg)' }}
+                    >
+                      {wmImage ? (
+                        <img src={wmImage} alt="" className="max-w-[65%] max-h-[65%] object-contain" />
+                      ) : (
+                        <span
+                          className="font-black whitespace-nowrap select-none text-center"
+                          style={{ color: pColor, fontSize: `${Math.max(ls.fontSize + 6, 15)}px` }}
+                        >
+                          {wmText}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Classic right stripe */}
                   {ls.showAccentStripe && ls.preset === 'classic' && (

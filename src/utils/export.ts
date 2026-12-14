@@ -230,7 +230,7 @@ export function exportToPDF(
     ps.showWatermark && ps.watermark
       ? `.watermark{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-45deg);opacity:${
           (ps.watermarkOpacity || 12) / 100
-        };z-index:0;pointer-events:none}.watermark img{max-width:400px;max-height:400px}`
+        };z-index:10;pointer-events:none}.watermark img{max-width:400px;max-height:400px}`
       : '';
 
   const headerLogoHTML = ps.headerLogo
@@ -321,12 +321,34 @@ export function printLabelsWindow(
       ? `<img src="${miniLogoSrc}" style="height:16px;width:16px;object-fit:contain;border-radius:3px">`
       : '';
 
-  const watermarkCSS =
-    ps.showWatermark && ps.watermark
-      ? `.watermark{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-45deg);opacity:${
-          (ps.watermarkOpacity || 12) / 100
-        };z-index:0;pointer-events:none}.watermark img{max-width:300px;max-height:300px}`
-      : '';
+  const wmOpacity = (ls.watermarkOpacity ?? ps.watermarkOpacity ?? 12) / 100;
+  const wmImage = ps.showWatermark && ps.watermark ? ps.watermark : '';
+  const wmText = ls.watermarkText?.trim() || '';
+  const hasWmContent = Boolean(wmImage || wmText);
+  const showPageWm =
+    hasWmContent && (ls.watermarkMode === 'page' || ls.watermarkMode === 'both');
+  const showPerLabelWm =
+    hasWmContent && (ls.watermarkMode === 'per-label' || ls.watermarkMode === 'both');
+
+  const watermarkCSS = showPageWm
+    ? `.watermark{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-35deg);opacity:${wmOpacity};z-index:50;pointer-events:none;text-align:center}
+       .watermark img{max-width:320px;max-height:320px;display:block;margin:0 auto}
+       .watermark-text{font-size:38px;font-weight:900;color:${pColor};white-space:nowrap;letter-spacing:1px}`
+    : '';
+
+  const perLabelWatermarkCSS = showPerLabelWm
+    ? `.label-watermark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:20;opacity:${wmOpacity};transform:rotate(-25deg)}
+       .label-watermark img{max-width:65%;max-height:65%;object-fit:contain}
+       .label-watermark-text{font-size:${Math.max(ls.fontSize + 7, 16)}px;font-weight:900;color:${pColor};white-space:nowrap;text-align:center}`
+    : '';
+
+  const buildWmInner = (isPerLabel: boolean) => {
+    if (wmImage) return `<img src="${wmImage}" alt="">`;
+    if (wmText) {
+      return `<div class="${isPerLabel ? 'label-watermark-text' : 'watermark-text'}">${escapeHtml(wmText)}</div>`;
+    }
+    return '';
+  };
 
   const cardsHtml = devices
     .map((d, idx) => {
@@ -376,6 +398,7 @@ export function printLabelsWindow(
 
       return `
     <div class="device-label preset-${ls.preset}">
+      ${showPerLabelWm ? `<div class="label-watermark">${buildWmInner(true)}</div>` : ''}
       ${facilityBar}
       <div class="label-header">
         <span class="label-title">${indexPrefix}${escapeHtml(d.deviceName || '—')}</span>
@@ -447,12 +470,13 @@ export function printLabelsWindow(
       .device-label.preset-minimal .label-header{border-bottom:1px solid #cbd5e1;padding-bottom:4px}
 
       ${watermarkCSS}
+      ${perLabelWatermarkCSS}
       @media print{
         @page{size:${pageSizeCss};margin:${ls.marginMm}mm}
         body{padding:0}
       }
     </style></head><body>
-    ${ps.showWatermark && ps.watermark ? `<div class="watermark"><img src="${ps.watermark}" alt=""></div>` : ''}
+    ${showPageWm ? `<div class="watermark">${buildWmInner(false)}</div>` : ''}
     ${
       ls.showPageHeader
         ? `<div class="print-header">
