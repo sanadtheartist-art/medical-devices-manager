@@ -127,6 +127,7 @@ interface AppStoreState extends PersistedPayload {
   theme: ThemeName;
   activeTab: TabId;
   editingDeviceIndex: number | null;
+  editingDeviceRefs: Device[] | null;
   duplicateSourceIndex: number | null;
   undoStack: UndoEntry[];
   userEmail: string | null;
@@ -143,7 +144,7 @@ interface AppStoreState extends PersistedPayload {
   setTheme: (theme: ThemeName) => void;
   cycleTheme: () => void;
   setActiveTab: (tab: TabId) => void;
-  setEditingDeviceIndex: (idx: number | null) => void;
+  setEditingDeviceIndex: (idx: number | null, refs?: Device[] | null) => void;
   setDuplicateSourceIndex: (idx: number | null) => void;
   setAuthState: (userEmail: string | null, authChecking?: boolean) => void;
   setLocalMode: (enabled: boolean) => void;
@@ -209,6 +210,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   theme: initialTheme,
   activeTab: 'input',
   editingDeviceIndex: null,
+  editingDeviceRefs: null,
   duplicateSourceIndex: null,
   undoStack: [],
   userEmail: null,
@@ -236,7 +238,12 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   },
 
   setActiveTab: (tab) => set({ activeTab: tab }),
-  setEditingDeviceIndex: (idx) => set({ editingDeviceIndex: idx }),
+  setEditingDeviceIndex: (idx, refs) =>
+    set((s) => ({
+      editingDeviceIndex: idx,
+      editingDeviceRefs:
+        idx === null ? null : refs !== undefined ? refs : s.editingDeviceRefs,
+    })),
   setDuplicateSourceIndex: (idx) => set({ duplicateSourceIndex: idx }),
 
   setAuthState: (userEmail, authChecking = false) =>
@@ -313,6 +320,9 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       const updated = [...s.devices];
       updated[index] = normalized;
       const devices = sortDevicesList(updated);
+      const editingDeviceRefs = s.editingDeviceRefs
+        ? s.editingDeviceRefs.map((ref) => (ref === prev ? normalized : ref))
+        : null;
       const history = [entry, ...s.history].slice(0, 200);
       const next: PersistedPayload = {
         devices,
@@ -323,7 +333,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         printSettings: s.printSettings,
       };
       persistLocal(next);
-      return { ...next, undoStack };
+      return { ...next, undoStack, editingDeviceRefs };
     });
     void get().syncNowToFirebase();
   },

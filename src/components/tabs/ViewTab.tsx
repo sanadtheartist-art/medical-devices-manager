@@ -426,7 +426,13 @@ export function ViewTab() {
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setEditingDeviceIndex(absIdx)}
+                onClick={() => {
+                  const orderedRefs = info.table
+                    .getSortedRowModel()
+                    .rows.map((r) => devices[r.original.__absIndex])
+                    .filter(Boolean);
+                  setEditingDeviceIndex(absIdx, orderedRefs);
+                }}
                 title="تعديل كامل"
                 className="p-1.5 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 transition cursor-pointer"
               >
@@ -471,6 +477,7 @@ export function ViewTab() {
       }),
     ],
     [
+      devices,
       fieldNames,
       pagination.pageIndex,
       pagination.pageSize,
