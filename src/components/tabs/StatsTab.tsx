@@ -15,6 +15,7 @@ import { CalendarX, ChartPieSlice, FirstAidKit, Globe, Wrench, Lightning } from 
 import { useAppStore } from '../../store/useAppStore';
 import { isBadCondition, isGoodCondition } from '../../utils/devices';
 import { CountUp } from '../CountUp';
+import { PageIntro } from '../PageIntro';
 
 interface GroupRow {
   name: string;
@@ -71,6 +72,10 @@ export function StatsTab() {
 
   return (
     <div className="space-y-5">
+      <PageIntro
+        title="ملخص الأرقام"
+        text="نظرة سريعة: كم جهازاً يعمل، وكم جهازاً يحتاج انتباهاً، وكيف تتوزع الأجهزة على الأقسام."
+      />
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="theme-card rounded-2xl p-5 text-center relative overflow-hidden border-t-4 border-t-[var(--primary)]">

@@ -23,6 +23,7 @@ import type { MaintenanceContractRecord } from '../../types';
 import { DEFAULT_CONTRACT_TYPES, getContractStatus } from '../../utils/devices';
 import { printContractReport } from '../../utils/export';
 import { DevicePhotosField } from '../DevicePhotosField';
+import { PageIntro } from '../PageIntro';
 import { PhotoLightboxModal } from '../PhotoLightboxModal';
 
 interface ContractFormState {
@@ -238,6 +239,10 @@ export function ContractsTab() {
 
   return (
     <div className="space-y-5">
+      <PageIntro
+        title="عقود الصيانة"
+        text="العقد اتفاق مع شركة تصون الأجهزة. أضف العقد، ثم اربطه بالأجهزة التي تغطيها."
+      />
       {/* Contract Analytics KPIs */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <StatMiniCard label="إجمالي العقود" value={analytics.totalContracts} color="var(--primary)" />

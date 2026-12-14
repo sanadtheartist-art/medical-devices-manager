@@ -7,8 +7,8 @@
   --card: #111827;
   --card-hover: #1a2332;
   --text: #e2e8f0;
-  --text-light: #8892a4;
-  --text-lighter: #4b5563;
+  --text-light: #b4c0d0;
+  --text-lighter: #7b8798;
   --border: #1e293b;
   --border-light: #0d1117;
   --shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
@@ -128,12 +128,13 @@ html {
 body {
   font-family: 'Cairo', system-ui, sans-serif;
   background:
-    radial-gradient(circle at 85% 8%, rgba(var(--primary-rgb), 0.09), transparent 22rem),
-    radial-gradient(circle at 10% 28%, rgba(var(--primary-rgb), 0.055), transparent 18rem),
+    radial-gradient(circle at 90% 0%, rgba(var(--primary-rgb), 0.14), transparent 26rem),
+    radial-gradient(circle at 0% 40%, rgba(var(--primary-rgb), 0.07), transparent 20rem),
     var(--bg);
   color: var(--text);
   min-height: 100vh;
   direction: rtl;
+  line-height: 1.65;
   transition: background-color 0.35s ease, color 0.35s ease;
   overflow-x: hidden;
 }
@@ -155,8 +156,14 @@ body {
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
+  min-height: 44px;
+  font-size: 0.95rem;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+textarea.theme-input {
+  min-height: 88px;
 }
 
 .theme-input:focus {
@@ -232,6 +239,105 @@ main table tbody tr:hover {
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(var(--primary-rgb), 0.55);
+}
+
+.page-intro h2 {
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.page-intro p {
+  margin-top: 0.3rem;
+  max-width: 40rem;
+  color: var(--text-light);
+  font-size: 0.98rem;
+  line-height: 1.75;
+}
+
+.howto-card {
+  margin-bottom: 1.25rem;
+  padding: 1.1rem 1.15rem 1.15rem;
+  border-radius: 20px;
+  border: 1px solid rgba(var(--primary-rgb), 0.28);
+  background:
+    linear-gradient(145deg, rgba(var(--primary-rgb), 0.14), transparent 55%),
+    var(--card);
+  box-shadow: var(--shadow);
+}
+
+.howto-kicker {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--primary);
+  margin-bottom: 0.15rem;
+}
+
+.howto-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  min-height: 100%;
+}
+
+.howto-step:hover {
+  border-color: rgba(var(--primary-rgb), 0.45);
+}
+
+.howto-num {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-weight: 800;
+  font-size: 0.85rem;
+  color: #fff;
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+}
+
+.field-section {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1rem;
+  background: rgba(var(--primary-rgb), 0.04);
+}
+
+.field-section h4 {
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.field-hint {
+  margin-top: 0.2rem;
+  margin-bottom: 0.85rem;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--text-light);
+}
+
+.empty-hero {
+  text-align: center;
+  padding: 3rem 1.5rem;
+}
+
+.empty-hero h2 {
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+
+.empty-hero p {
+  margin: 0.6rem auto 0;
+  max-width: 28rem;
+  color: var(--text-light);
+  line-height: 1.75;
 }
 
 @media print {

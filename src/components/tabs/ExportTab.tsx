@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { useAppStore } from '../../store/useAppStore';
 import type { Device } from '../../types';
 import { exportToCSV, exportToExcel, exportToPDF } from '../../utils/export';
+import { PageIntro } from '../PageIntro';
 
 type ExportCategoryKey = 'departments' | 'conditions' | 'contracts' | 'countries' | 'devices';
 
@@ -104,6 +105,10 @@ export function ExportTab() {
 
   return (
     <div className="space-y-4">
+      <PageIntro
+        title="تنزيل القائمة"
+        text="احفظ الأجهزة كملف إكسل أو PDF لترسلها أو تطبعها. يمكنك تنزيل الكل، أو جزءاً حسب القسم أو الحالة."
+      />
       {/* Excel Photo Links Option */}
       <div className="theme-card rounded-2xl px-5 py-3.5 flex items-center justify-between gap-3 flex-wrap">
         <label className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-bold cursor-pointer select-none">
@@ -114,7 +119,7 @@ export function ExportTab() {
             className="w-4 h-4"
             style={{ accentColor: 'var(--primary)' }}
           />
-          <span>تضمين عمود روابط الصور (Cloudinary) عند التصدير إلى Excel</span>
+          <span>أضف روابط صور الجهاز داخل ملف الإكسل</span>
         </label>
         <span className="text-[11px]" style={{ color: 'var(--text-light)' }}>
           {includePhotoLinksInExcel
@@ -125,7 +130,7 @@ export function ExportTab() {
 
       {/* Full Export */}
       <div className="theme-card rounded-2xl p-5 space-y-3">
-        <h4 className="text-sm font-extrabold">📤 تصدير كامل — جميع الأجهزة ({devices.length})</h4>
+        <h4 className="text-sm font-extrabold">كل الأجهزة ({devices.length})</h4>
         <div className="flex items-center gap-2.5 flex-wrap">
           <ExportButtons onExport={(fmt) => runExport(devices, 'full_export', 'كل الأجهزة', fmt)} />
         </div>

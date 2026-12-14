@@ -31,6 +31,7 @@ import {
   isGoodCondition,
 } from '../../utils/devices';
 import { printLabelsWindow } from '../../utils/export';
+import { PageIntro } from '../PageIntro';
 
 const COLOR_SWATCHES = ['#667eea', '#059669', '#0284c7', '#e11d48', '#d97706', '#1e293b'];
 
@@ -182,6 +183,10 @@ export function LabelsTab() {
 
   return (
     <div className="space-y-4">
+      <PageIntro
+        title="ملصقات الأجهزة"
+        text="اطبع بطاقة صغيرة لكل جهاز لتلصقها عليه. اختر الأجهزة، ثم اضغط طباعة."
+      />
       {/* Top Bar */}
       <div className="theme-card rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">

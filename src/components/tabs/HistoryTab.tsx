@@ -16,6 +16,7 @@ import {
 } from '../../services/firebase';
 import { useAppStore } from '../../store/useAppStore';
 import type { CloudSnapshot } from '../../types';
+import { PageIntro } from '../PageIntro';
 
 export function HistoryTab() {
   const history = useAppStore((s) => s.history);
@@ -131,6 +132,10 @@ export function HistoryTab() {
 
   return (
     <div className="space-y-5">
+      <PageIntro
+        title="السجل"
+        text="هنا ترى ما تغيّر مؤخراً، ويمكنك حفظ نسخة من البيانات للرجوع إليها لاحقاً."
+      />
       {/* Firebase Cloud Sync & Snapshots */}
       <div
         className="rounded-2xl p-5 border-2 relative overflow-hidden space-y-4"
@@ -148,13 +153,13 @@ export function HistoryTab() {
           </div>
           <div className="flex-1 min-w-[200px]">
             <h4 className="text-base font-extrabold flex items-center gap-2 flex-wrap">
-              <span>المزامنة السحابية اللحظية (Firebase)</span>
+              <span>الحفظ على الإنترنت</span>
               <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold ${badgeColor}`}>
                 ● {syncStatusText}
               </span>
             </h4>
             <p className="text-xs mt-0.5" style={{ color: 'var(--text-light)' }}>
-              يتم حفظ جميع التعديلات فوراً وبشكل تلقائي إلى السحابة عند تسجيل الدخول.
+              بعد تسجيل الدخول، أي تعديل يُحفظ تلقائياً ويظهر على الأجهزة الأخرى.
             </p>
           </div>
         </div>

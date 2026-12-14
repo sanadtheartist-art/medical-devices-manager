@@ -40,6 +40,7 @@ import {
   parseExcelFile,
 } from '../../utils/export';
 import { BulkEditModal } from '../BulkEditModal';
+import { PageIntro } from '../PageIntro';
 import { PhotoLightboxModal } from '../PhotoLightboxModal';
 
 interface IndexedDevice extends Device {
@@ -65,8 +66,10 @@ export function ViewTab() {
   const undoLastDeviceChange = useAppStore((s) => s.undoLastDeviceChange);
   const clearAllDevices = useAppStore((s) => s.clearAllDevices);
   const importDevices = useAppStore((s) => s.importDevices);
+  const setActiveTab = useAppStore((s) => s.setActiveTab);
 
   const [search, setSearch] = useState('');
+  const [showMoreTools, setShowMoreTools] = useState(false);
   const [filterDept, setFilterDept] = useState('');
   const [filterCond, setFilterCond] = useState('');
   const [filterContract, setFilterContract] = useState('');
@@ -649,11 +652,38 @@ export function ViewTab() {
   const startItem = totalRows === 0 ? 0 : pageIndex * pageSize + 1;
   const endItem = Math.min((pageIndex + 1) * pageSize, totalRows);
 
+  if (devices.length === 0) {
+    return (
+      <div className="space-y-4">
+        <PageIntro
+          title="الأجهزة"
+          text="هذه الصفحة تعرض كل الأجهزة المسجّلة. ابدأ بإضافة أول جهاز، ثم ارجع إلى هنا للبحث والتعديل."
+        />
+        <div className="theme-card rounded-2xl empty-hero">
+          <h2>لا توجد أجهزة بعد</h2>
+          <p>ستحتاج اسم القسم، اسم الجهاز، وهل يعمل. باقي التفاصيل يمكن إضافتها لاحقاً.</p>
+          <button
+            type="button"
+            onClick={() => setActiveTab('input')}
+            className="inline-flex items-center gap-2 mt-5 px-5 py-2.5 rounded-xl text-sm font-bold text-white cursor-pointer"
+            style={{ background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))' }}
+          >
+            إضافة أول جهاز
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      <PageIntro
+        title="الأجهزة"
+        text="ابحث بالاسم أو القسم. لتعديل خانة اضغط عليها مرتين. لتحديد عدة أجهزة، علّم المربع بجانب كل صف."
+      />
       {/* Filters & Actions Card */}
       <div className="theme-card rounded-2xl p-4 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-center">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center">
           <div className="lg:col-span-2 relative">
             <MagnifyingGlass
               size={16}
@@ -667,7 +697,7 @@ export function ViewTab() {
                 setSearch(e.target.value);
                 table.setPageIndex(0);
               }}
-              placeholder="بحث في جميع البيانات..."
+              placeholder="ابحث باسم الجهاز أو القسم أو الرقم..."
               className="w-full pr-9 pl-3 py-2 rounded-xl text-xs sm:text-sm theme-input"
             />
           </div>
@@ -704,6 +734,37 @@ export function ViewTab() {
             ))}
           </select>
 
+          <div className="flex items-center gap-2">
+            <span
+              className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap"
+              style={{ background: 'rgba(var(--primary-rgb), 0.14)', color: 'var(--primary)' }}
+            >
+              {totalRows} جهاز
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowMoreTools((open) => !open)}
+              className="px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer"
+              style={{ borderColor: 'var(--border)', color: 'var(--text)' }}
+            >
+              {showMoreTools ? 'إخفاء الأدوات' : 'بحث أدق وتنزيل'}
+            </button>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer"
+                style={{ borderColor: 'var(--border)', color: 'var(--text-light)' }}
+              >
+                مسح البحث
+              </button>
+            )}
+          </div>
+        </div>
+
+        {showMoreTools && (
+        <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <select
             value={filterContract}
             onChange={(e) => {
@@ -719,30 +780,21 @@ export function ViewTab() {
               </option>
             ))}
           </select>
-
-          <div className="flex items-center gap-2">
-            <select
-              value={filterCountry}
-              onChange={(e) => {
-                setFilterCountry(e.target.value);
-                table.setPageIndex(0);
-              }}
-              className="w-full px-3 py-2 rounded-xl text-xs sm:text-sm theme-input"
-            >
-              <option value="">-- كل البلدان --</option>
-              {filterOptions.countries.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-            <span
-              className="px-2.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap"
-              style={{ background: 'rgba(var(--primary-rgb), 0.14)', color: 'var(--primary)' }}
-            >
-              {totalRows} جهاز
-            </span>
-          </div>
+          <select
+            value={filterCountry}
+            onChange={(e) => {
+              setFilterCountry(e.target.value);
+              table.setPageIndex(0);
+            }}
+            className="w-full px-3 py-2 rounded-xl text-xs sm:text-sm theme-input"
+          >
+            <option value="">-- كل البلدان --</option>
+            {filterOptions.countries.map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -758,7 +810,7 @@ export function ViewTab() {
             <label
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer select-none"
               style={{ borderColor: 'var(--border)', color: 'var(--text-light)' }}
-              title="إضافة عمود روابط صور Cloudinary عند التصدير إلى Excel"
+              title="يضيف عموداً فيه روابط صور الجهاز داخل ملف الإكسل"
             >
               <input
                 type="checkbox"
@@ -766,7 +818,7 @@ export function ViewTab() {
                 onChange={(e) => setIncludePhotoLinksInExcel(e.target.checked)}
                 style={{ accentColor: 'var(--primary)' }}
               />
-              <span>روابط الصور في Excel</span>
+              <span>روابط الصور داخل الإكسل</span>
             </label>
             <button
               type="button"
@@ -813,7 +865,7 @@ export function ViewTab() {
                 setQuickEditMode((v) => !v);
                 setActiveCell(null);
               }}
-              title="تفعيل التعديل المباشر بالضغط على أي خلية في الجدول (أو اضغط مرتين على أي خلية في أي وقت)"
+              title="بعد التفعيل، ضغطة واحدة على أي خانة تفتحها للتعديل"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer"
               style={
                 quickEditMode
@@ -829,7 +881,7 @@ export function ViewTab() {
               }
             >
               <Lightning size={15} weight={quickEditMode ? 'fill' : 'regular'} />
-              <span>وضع التعديل السريع: {quickEditMode ? 'مفعل' : 'متوقف'}</span>
+              <span>تعديل بضغطة: {quickEditMode ? 'يعمل' : 'متوقف'}</span>
             </button>
 
             {undoStack.length > 0 && (
@@ -846,6 +898,8 @@ export function ViewTab() {
             )}
           </div>
         </div>
+        </div>
+        )}
       </div>
 
       {/* Bulk Actions Bar when devices are selected */}
@@ -928,12 +982,12 @@ export function ViewTab() {
           <div>
             <h3 className="text-base font-extrabold flex items-center gap-2">
               <ListDashes size={20} className="text-[var(--primary)]" weight="duotone" />
-              <span>قائمة الأجهزة الطبية</span>
+              <span>قائمة الأجهزة</span>
             </h3>
-            <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-light)' }}>
+            <p className="text-xs mt-0.5 leading-relaxed" style={{ color: 'var(--text-light)' }}>
               {quickEditMode
-                ? 'وضع التعديل السريع مفعّل: اضغط على أي خلية للتعديل الفوري، واضغط Enter للحفظ أو Esc للإلغاء.'
-                : 'تلميح: اضغط مرتين على أي خلية للتعديل السريع، أو حدّد عدة أجهزة للتعديل الجماعي.'}
+                ? 'التعديل بضغطة يعمل: اضغط الخانة، ثم Enter للحفظ أو Esc للإلغاء.'
+                : 'اضغط مرتين على أي خانة لتعديلها. القلم يفتح كل بيانات الجهاز.'}
             </p>
           </div>
           <button

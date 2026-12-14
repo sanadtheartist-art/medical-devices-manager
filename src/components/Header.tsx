@@ -61,11 +61,17 @@ export function Header() {
             <h1 className="text-base sm:text-lg font-black truncate leading-tight">
               {facilityName}
             </h1>
-            <div className="text-xs text-white/80 truncate flex items-center gap-2">
-              <span>إدارة ومتابعة الأجهزة الطبية بكفاءة عالية</span>
-              <span className="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/20 text-[11px] font-semibold">
+            <div className="text-xs text-white/85 truncate flex items-center gap-2">
+              <span>سجّل الأجهزة، ابحث عنها، وتابع صيانتها</span>
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/20 text-[11px] font-semibold">
                 <span className={`w-2 h-2 rounded-full ${syncDotClass}`} />
-                {syncStatusText}
+                {syncStatusType === 'active'
+                  ? 'يُحفظ تلقائياً'
+                  : isLocalMode
+                  ? 'على هذا الجهاز فقط'
+                  : syncStatusType === 'error'
+                  ? 'تعذّر الحفظ'
+                  : syncStatusText}
               </span>
             </div>
           </div>
@@ -102,7 +108,7 @@ export function Header() {
               title="تسجيل الدخول للمزامنة السحابية"
             >
               <CloudSlash size={15} />
-              <span className="hidden sm:inline">وضع محلي</span>
+              <span className="hidden sm:inline">بدون حساب</span>
               <SignIn size={14} />
             </button>
           )}

@@ -18,6 +18,7 @@ import { useAppStore } from '../../store/useAppStore';
 import type { CloudinarySettings, FieldNames, PersistedPayload, PrintSettings } from '../../types';
 import { DEFAULT_CLOUDINARY_SETTINGS } from '../../utils/devices';
 import { exportToExcel, exportToPDF, parseExcelFile } from '../../utils/export';
+import { PageIntro } from '../PageIntro';
 
 const FIELD_KEYS: (keyof FieldNames)[] = [
   'department',
@@ -209,6 +210,10 @@ export function SettingsTab() {
 
   return (
     <div className="space-y-5">
+      <PageIntro
+        title="الإعدادات"
+        text="اسم المستشفى وشعاره يظهران في التقارير. باقي الخيارات للطباعة وحفظ نسخة احتياطية، ويمكن تركها كما هي."
+      />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Facility Info */}
         <div className="theme-card rounded-2xl overflow-hidden">

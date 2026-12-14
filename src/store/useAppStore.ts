@@ -276,7 +276,7 @@ function persistLocal(state: PersistedPayload) {
 export const useAppStore = create<AppStoreState>((set, get) => ({
   ...initialPayload,
   theme: initialTheme,
-  activeTab: 'input',
+  activeTab: 'view',
   editingDeviceIndex: null,
   editingDeviceRefs: null,
   duplicateSourceIndex: null,

@@ -12,6 +12,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { isBadCondition, isMaintenanceCondition } from '../../utils/devices';
 import { printDeviceReport } from '../../utils/export';
 import { PhotoLightboxModal } from '../PhotoLightboxModal';
+import { PageIntro } from '../PageIntro';
 
 export function MaintenanceTab() {
   const devices = useAppStore((s) => s.devices);
@@ -120,6 +121,10 @@ export function MaintenanceTab() {
 
   return (
     <div className="space-y-5">
+      <PageIntro
+        title="الصيانة"
+        text="هنا الأجهزة المعطّلة ومواعيد الصيانة القريبة. اختر جهازاً من القائمة لتسجيل ما تم عمله أو لطباعة تقرير."
+      />
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="theme-card rounded-2xl p-4 text-center border-t-3 border-t-[var(--primary)]">
@@ -160,7 +165,7 @@ export function MaintenanceTab() {
       <div className="theme-card rounded-2xl p-4 space-y-3">
         <h3 className="text-sm font-extrabold flex items-center gap-2">
           <Wrench size={18} className="text-[var(--primary)]" weight="duotone" />
-          <span>فتح سجل صيانة أو طباعة تقرير فني لأي جهاز</span>
+          <span>اختر الجهاز، ثم سجّل الصيانة أو اطبع تقريراً</span>
         </h3>
         <div className="flex flex-wrap gap-2.5 items-center">
           <select

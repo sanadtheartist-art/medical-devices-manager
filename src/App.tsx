@@ -5,6 +5,7 @@ import { DeviceDatalists } from './components/DeviceDatalists';
 import { DeviceMaintenanceModal } from './components/DeviceMaintenanceModal';
 import { EditDeviceModal } from './components/EditDeviceModal';
 import { Header } from './components/Header';
+import { HowToBanner } from './components/HowToBanner';
 import { MobileBottomNav, TabsNav } from './components/TabsNav';
 import { ContractsTab } from './components/tabs/ContractsTab';
 import { ExportTab } from './components/tabs/ExportTab';
@@ -127,7 +128,8 @@ export function App() {
         <TabsNav />
       </div>
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-5 py-6 sm:py-7">
+      <main className="max-w-7xl mx-auto px-3 sm:px-5 py-5 sm:py-7">
+        <HowToBanner />
         {activeTab === 'input' && <InputTab />}
         {activeTab === 'view' && <ViewTab />}
         {activeTab === 'contracts' && <ContractsTab />}

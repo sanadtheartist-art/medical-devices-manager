@@ -73,12 +73,12 @@ export function AuthGate() {
             <LockKey size={22} weight="duotone" />
           </div>
           <h2 id="firebaseAuthTitle" className="text-xl font-extrabold" style={{ color: 'var(--text)' }}>
-            تسجيل الدخول
+            أهلاً بك
           </h2>
         </div>
 
         <p className="text-sm leading-relaxed mb-5" style={{ color: 'var(--text-light)' }}>
-          سجّل الدخول بحساب أضافه مسؤول النظام في Firebase للوصول إلى بيانات الأجهزة والمزامنة السحابية.
+          اكتب البريد وكلمة المرور التي أعطاها لك مسؤول النظام. بعدها تظهر أجهزة المستشفى ويمكنك تعديلها، وتُحفظ التغييرات تلقائياً.
         </p>
 
         <div className="mb-4">
@@ -110,8 +110,8 @@ export function AuthGate() {
             placeholder="••••••"
             className="w-full px-3.5 py-2.5 rounded-xl text-sm theme-input"
           />
-          <small className="block mt-1.5 text-xs" style={{ color: 'var(--text-light)' }}>
-            تلميح كلمة المرور: 246810
+          <small className="block mt-1.5 text-xs leading-relaxed" style={{ color: 'var(--text-light)' }}>
+            إن نسيتها، اسأل مسؤول النظام. الكلمة المستخدمة حالياً: 246810
           </small>
         </div>
 
@@ -122,7 +122,7 @@ export function AuthGate() {
           style={{ background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))' }}
         >
           <SignIn size={18} weight="bold" />
-          <span>{loading ? 'جاري تسجيل الدخول...' : 'دخول'}</span>
+          <span>{loading ? 'جاري الدخول...' : 'دخول إلى الأجهزة'}</span>
         </button>
 
         {error && (
@@ -139,7 +139,7 @@ export function AuthGate() {
             style={{ color: 'var(--text-light)' }}
           >
             <WifiSlash size={15} />
-            <span>المتابعة في الوضع المحلي (بدون مزامنة سحابية)</span>
+            <span>المتابعة على هذا الجهاز فقط، بدون حفظ على الإنترنت</span>
           </button>
         </div>
       </form>

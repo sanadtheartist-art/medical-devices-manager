@@ -15,6 +15,7 @@ import type { Device } from '../../types';
 import { normalizeDevice } from '../../utils/devices';
 import { parseExcelFile } from '../../utils/export';
 import { DevicePhotosField } from '../DevicePhotosField';
+import { PageIntro } from '../PageIntro';
 import {
   getDeviceSuggestions,
   type DeviceTemplateSuggestion,
@@ -183,6 +184,11 @@ export function InputTab() {
   };
 
   return (
+    <div className="space-y-4">
+    <PageIntro
+      title="إضافة جهاز"
+      text="املأ القسم واسم الجهاز وحالته، ثم اضغط حفظ. باقي الخانات اختيارية ويمكن إكمالها لاحقاً."
+    />
     <div className="theme-card rounded-2xl overflow-hidden">
       <div
         className="px-5 py-4 border-b flex items-center justify-between gap-3 flex-wrap"
@@ -190,13 +196,13 @@ export function InputTab() {
       >
         <h3 className="text-base font-extrabold flex items-center gap-2">
           <PlusCircle size={20} className="text-[var(--primary)]" weight="duotone" />
-          <span>إضافة جهاز طبي جديد</span>
+          <span>بيانات الجهاز</span>
         </h3>
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={toggleAutoSuggest}
-            title="تفعيل أو إيقاف الاقتراح التلقائي من قاعدة البيانات واللقطات المحفوظة"
+            title="يقترح أجهزة مشابهة لما سجّلته من قبل لملء الخانات بسرعة"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer"
             style={
               autoSuggest
@@ -212,7 +218,7 @@ export function InputTab() {
             }
           >
             <Sparkle size={15} weight={autoSuggest ? 'fill' : 'regular'} />
-            <span>اقتراح تلقائي: {autoSuggest ? 'مفعل' : 'متوقف'}</span>
+            <span>اقتراحات: {autoSuggest ? 'تعمل' : 'متوقفة'}</span>
           </button>
 
           <button
@@ -222,7 +228,7 @@ export function InputTab() {
             style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
           >
             <ArrowsClockwise size={15} />
-            <span>مسح النموذج</span>
+            <span>مسح</span>
           </button>
 
           <input
@@ -238,7 +244,7 @@ export function InputTab() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 transition cursor-pointer"
           >
             <FileXls size={15} weight="bold" />
-            <span>استيراد Excel</span>
+            <span>رفع ملف إكسل</span>
           </button>
         </div>
       </div>
@@ -246,13 +252,17 @@ export function InputTab() {
       <div className="p-5 space-y-4">
         {/* Snapshot Pull & Source Controls */}
         {autoSuggest && (
-          <div
-            className="rounded-xl p-3 border flex items-center justify-between gap-2.5 flex-wrap"
+          <details
+            className="rounded-xl border"
             style={{
               background: 'rgba(var(--primary-rgb), 0.05)',
               borderColor: 'var(--border)',
             }}
           >
+            <summary className="px-3 py-2.5 text-sm font-bold cursor-pointer">
+              من أين تأتي الاقتراحات؟
+            </summary>
+          <div className="px-3 pb-3 flex items-center justify-between gap-2.5 flex-wrap">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-xs font-bold ml-1" style={{ color: 'var(--text-light)' }}>
                 مصدر الاقتراحات:
@@ -340,9 +350,13 @@ export function InputTab() {
               </div>
             )}
           </div>
+          </details>
         )}
 
         <form onSubmit={handleSubmit}>
+          <div className="field-section">
+            <h4>١. المطلوب للحفظ</h4>
+            <p className="field-hint">هذه الثلاث خانات كافية. الحقول التي عليها نجمة لا يمكن تركها فارغة.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-bold mb-1.5">
@@ -375,6 +389,26 @@ export function InputTab() {
             </div>
 
             <div>
+              <label className="block text-xs font-bold mb-1.5">
+                ⚡ {fieldNames.condition} <span className="text-rose-500">*</span>
+              </label>
+              <input
+                list="condition-list"
+                value={form.condition}
+                onChange={(e) => setField('condition', e.target.value)}
+                placeholder="مثال: تعمل، لا تعمل، تحت الصيانة"
+                required
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm theme-input"
+              />
+            </div>
+          </div>
+          </div>
+
+          <div className="field-section mt-4">
+            <h4>٢. تفاصيل اختيارية</h4>
+            <p className="field-hint">أضفها إن كانت مكتوبة على الجهاز. يمكنك تعديلها لاحقاً من صفحة الأجهزة.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
               <label className="block text-xs font-bold mb-1.5">🏷️ {fieldNames.brand}</label>
               <input
                 list="brand-list"
@@ -403,7 +437,7 @@ export function InputTab() {
               <input
                 value={form.serialNumber}
                 onChange={(e) => setField('serialNumber', e.target.value)}
-                placeholder="Serial Number"
+                placeholder="الرقم المطبوع على الجهاز"
                 className="w-full px-3.5 py-2.5 rounded-xl text-sm theme-input"
               />
             </div>
@@ -443,20 +477,6 @@ export function InputTab() {
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-bold mb-1.5">
-                ⚡ {fieldNames.condition} <span className="text-rose-500">*</span>
-              </label>
-              <input
-                list="condition-list"
-                value={form.condition}
-                onChange={(e) => setField('condition', e.target.value)}
-                placeholder="اكتب أو اختر الحالة..."
-                required
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm theme-input"
-              />
-            </div>
-
             <div className="sm:col-span-2 lg:col-span-3">
               <label className="block text-xs font-bold mb-1.5">📝 {fieldNames.notes}</label>
               <textarea
@@ -467,6 +487,7 @@ export function InputTab() {
                 className="w-full px-3.5 py-2.5 rounded-xl text-sm theme-input resize-y"
               />
             </div>
+          </div>
           </div>
 
           {/* Database & Snapshot Smart Auto-Suggestions */}
@@ -481,7 +502,7 @@ export function InputTab() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold" style={{ color: 'var(--primary)' }}>
                   <MagicWand size={16} weight="duotone" />
-                  <span>اقتراحات تلقائية من قاعدة البيانات واللقطات المحفوظة (اضغط لإكمال الحقول):</span>
+                  <span>أجهزة مشابهة — اضغط واحدة لتملأ الخانات</span>
                 </div>
                 <button
                   type="button"
@@ -558,6 +579,9 @@ export function InputTab() {
               <FloppyDisk size={18} weight="bold" />
               <span>حفظ الجهاز</span>
             </button>
+            <span className="text-xs" style={{ color: 'var(--text-light)' }}>
+              بعد الحفظ يمكنك البحث عنه من صفحة الأجهزة.
+            </span>
             <button
               type="button"
               onClick={resetForm}
@@ -570,6 +594,7 @@ export function InputTab() {
           </div>
         </form>
       </div>
+    </div>
     </div>
   );
 }
