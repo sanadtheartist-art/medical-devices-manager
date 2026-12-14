@@ -159,8 +159,22 @@ export interface PrintSettings {
   showPageNumbers: boolean;
   showDate: boolean;
   showWatermark: boolean;
+  showHeader: boolean;
+  showFooter: boolean;
+  showHeaderLogo: boolean;
+  showFooterLogo: boolean;
+  showRowNumbers: boolean;
+  repeatTableHeader: boolean;
+  alternateRowColors: boolean;
+  highlightConditions: boolean;
+  printFields: Record<keyof FieldNames, boolean>;
   primaryColor: string;
-  pageSize: 'A4' | 'Letter';
+  pageSize: 'A4' | 'Letter' | 'Legal';
+  orientation: 'portrait' | 'landscape';
+  pageMarginMm: number;
+  fontSize: number;
+  rowDensity: 'compact' | 'normal' | 'comfortable';
+  printColors: boolean;
 }
 
 export interface PersistedPayload {

@@ -179,7 +179,11 @@ export function SettingsTab() {
           logoUrl: parsed.logoUrl ?? logoUrl,
           fieldNames: parsed.fieldNames ? { ...fieldNames, ...parsed.fieldNames } : fieldNames,
           printSettings: parsed.printSettings
-            ? { ...printSettings, ...parsed.printSettings }
+            ? {
+                ...printSettings,
+                ...parsed.printSettings,
+                printFields: { ...printSettings.printFields, ...parsed.printSettings.printFields },
+              }
             : printSettings,
         });
         toast.success(`تم الاستيراد بنجاح: ${(parsed.devices || devices).length} جهاز`);
@@ -513,12 +517,84 @@ export function SettingsTab() {
               <select
                 value={psForm.pageSize}
                 onChange={(e) =>
-                  setPsForm((p) => ({ ...p, pageSize: e.target.value as 'A4' | 'Letter' }))
+                  setPsForm((p) => ({ ...p, pageSize: e.target.value as PrintSettings['pageSize'] }))
                 }
                 className="w-full px-3 py-2 rounded-xl text-sm theme-input"
               >
                 <option value="A4">A4</option>
                 <option value="Letter">Letter</option>
+                <option value="Legal">Legal</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold mb-1">↔️ اتجاه الصفحة</label>
+              <select
+                value={psForm.orientation}
+                onChange={(e) =>
+                  setPsForm((p) => ({
+                    ...p,
+                    orientation: e.target.value as PrintSettings['orientation'],
+                  }))
+                }
+                className="w-full px-3 py-2 rounded-xl text-sm theme-input"
+              >
+                <option value="landscape">أفقي — مناسب للجداول</option>
+                <option value="portrait">رأسي</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold mb-1">📏 هوامش الصفحة</label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min={5}
+                  max={20}
+                  value={psForm.pageMarginMm}
+                  onChange={(e) => setPsForm((p) => ({ ...p, pageMarginMm: Number(e.target.value) }))}
+                  className="flex-1"
+                  style={{ accentColor: 'var(--primary)' }}
+                />
+                <span className="text-xs font-num font-bold w-12 text-center">
+                  {psForm.pageMarginMm} مم
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold mb-1">🔠 حجم الخط</label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min={8}
+                  max={16}
+                  value={psForm.fontSize}
+                  onChange={(e) => setPsForm((p) => ({ ...p, fontSize: Number(e.target.value) }))}
+                  className="flex-1"
+                  style={{ accentColor: 'var(--primary)' }}
+                />
+                <span className="text-xs font-num font-bold w-10 text-center">
+                  {psForm.fontSize} px
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold mb-1">↕️ كثافة صفوف الجدول</label>
+              <select
+                value={psForm.rowDensity}
+                onChange={(e) =>
+                  setPsForm((p) => ({
+                    ...p,
+                    rowDensity: e.target.value as PrintSettings['rowDensity'],
+                  }))
+                }
+                className="w-full px-3 py-2 rounded-xl text-sm theme-input"
+              >
+                <option value="compact">مضغوط — صفوف أكثر في الصفحة</option>
+                <option value="normal">عادي</option>
+                <option value="comfortable">مريح — تباعد أكبر</option>
               </select>
             </div>
           </div>
@@ -554,6 +630,52 @@ export function SettingsTab() {
               />
               <span>تفعيل العلامة المائية</span>
             </label>
+            {([
+              ['showHeader', 'عرض رأس التقرير'],
+              ['showFooter', 'عرض تذييل التقرير'],
+              ['showHeaderLogo', 'عرض شعار الرأس'],
+              ['showFooterLogo', 'عرض أيقونة التذييل'],
+              ['showRowNumbers', 'عرض ترقيم الصفوف'],
+              ['repeatTableHeader', 'تكرار رأس الجدول بكل صفحة'],
+              ['alternateRowColors', 'تظليل الصفوف بالتناوب'],
+              ['highlightConditions', 'تمييز الحالة الفنية بالألوان'],
+              ['printColors', 'طباعة الألوان والخلفيات'],
+            ] as const).map(([key, label]) => (
+              <label key={key} className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={psForm[key]}
+                  onChange={(e) => setPsForm((p) => ({ ...p, [key]: e.target.checked }))}
+                  className="w-4 h-4"
+                  style={{ accentColor: 'var(--primary)' }}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+
+          <div className="field-section">
+            <h4>الأعمدة الظاهرة في قوائم الأجهزة المطبوعة</h4>
+            <p className="field-hint">اختر المعلومات التي تظهر في ملف PDF وقائمة الطباعة.</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {FIELD_KEYS.map((key) => (
+                <label key={key} className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={psForm.printFields[key]}
+                    onChange={(e) =>
+                      setPsForm((p) => ({
+                        ...p,
+                        printFields: { ...p.printFields, [key]: e.target.checked },
+                      }))
+                    }
+                    className="w-4 h-4"
+                    style={{ accentColor: 'var(--primary)' }}
+                  />
+                  <span>{fnForm[key]}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">

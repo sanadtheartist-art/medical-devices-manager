@@ -111,6 +111,17 @@ function resolveLabelSettings(incoming?: Partial<LabelSettings>): LabelSettings 
   };
 }
 
+function resolvePrintSettings(incoming?: Partial<PrintSettings>): PrintSettings {
+  return {
+    ...DEFAULT_PRINT_SETTINGS,
+    ...(incoming || {}),
+    printFields: {
+      ...DEFAULT_PRINT_SETTINGS.printFields,
+      ...(incoming?.printFields || {}),
+    },
+  };
+}
+
 function loadInitialPayload(): PersistedPayload {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -122,7 +133,7 @@ function loadInitialPayload(): PersistedPayload {
         facilityName: data.facilityName || 'مستشفي دهب المركزي',
         logoUrl: data.logoUrl || '',
         fieldNames: { ...DEFAULT_FIELD_NAMES, ...(data.fieldNames || {}) },
-        printSettings: { ...DEFAULT_PRINT_SETTINGS, ...(data.printSettings || {}) },
+        printSettings: resolvePrintSettings(data.printSettings),
         cloudinarySettings: resolveCloudinarySettings(data.cloudinarySettings),
         labelSettings: resolveLabelSettings(data.labelSettings),
         contracts: Array.isArray(data.contracts) ? data.contracts : [],
@@ -812,9 +823,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         facilityName: data.facilityName ?? s.facilityName,
         logoUrl: data.logoUrl ?? s.logoUrl,
         fieldNames: data.fieldNames ? { ...DEFAULT_FIELD_NAMES, ...data.fieldNames } : s.fieldNames,
-        printSettings: data.printSettings
-          ? { ...DEFAULT_PRINT_SETTINGS, ...data.printSettings }
-          : s.printSettings,
+        printSettings: data.printSettings ? resolvePrintSettings(data.printSettings) : s.printSettings,
         cloudinarySettings: data.cloudinarySettings
           ? resolveCloudinarySettings(data.cloudinarySettings)
           : s.cloudinarySettings,
@@ -835,7 +844,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       facilityName: payload.facilityName || get().facilityName,
       logoUrl: payload.logoUrl || '',
       fieldNames: { ...DEFAULT_FIELD_NAMES, ...(payload.fieldNames || {}) },
-      printSettings: { ...DEFAULT_PRINT_SETTINGS, ...(payload.printSettings || {}) },
+      printSettings: resolvePrintSettings(payload.printSettings),
       cloudinarySettings: resolveCloudinarySettings(
         payload.cloudinarySettings || get().cloudinarySettings
       ),

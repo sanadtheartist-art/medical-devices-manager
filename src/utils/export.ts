@@ -17,6 +17,28 @@ import {
   normalizeCondition,
 } from './devices';
 
+function getPrintLayoutCSS(settings: PrintSettings): string {
+  const pageSize = ['A4', 'Letter', 'Legal'].includes(settings.pageSize) ? settings.pageSize : 'A4';
+  const orientation = settings.orientation === 'portrait' ? 'portrait' : 'landscape';
+  const margin = Math.min(30, Math.max(0, Number(settings.pageMarginMm) || 10));
+  const fontSize = Math.min(16, Math.max(8, Number(settings.fontSize) || 11));
+  const rowPadding = settings.rowDensity === 'compact' ? 3 : settings.rowDensity === 'comfortable' ? 9 : 6;
+  const pageNumber = settings.showPageNumbers
+    ? '@bottom-center{content:"صفحة " counter(page) " / " counter(pages);font:9pt sans-serif;color:#64748b}'
+    : '';
+
+  return `
+    @page{size:${pageSize} ${orientation};margin:${margin}mm;${pageNumber}}
+    *{-webkit-print-color-adjust:${settings.printColors ? 'exact' : 'economy'};print-color-adjust:${settings.printColors ? 'exact' : 'economy'}}
+    body,.print-table{font-size:${fontSize}px}
+    .print-table thead{display:${settings.repeatTableHeader ? 'table-header-group' : 'table-row-group'}}
+    .print-table td,.print-table th{padding:${rowPadding}px}
+    ${settings.printColors ? '' : '*{color:#111!important;background-color:#fff!important;border-color:#999!important;box-shadow:none!important}.print-table th{border:1px solid #111!important}'}
+    ${settings.alternateRowColors ? '.print-table tbody tr:nth-child(even) td{background:#f8fafc}' : ''}
+    ${settings.highlightConditions ? '.print-table tr.good td{background:rgba(16,185,129,.08)}.print-table tr.bad td{background:rgba(244,63,94,.08)}' : ''}
+  `;
+}
+
 export function parseExcelFile(file: File): Promise<{ devices: Device[]; sheetName: string }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -233,27 +255,33 @@ export function exportToPDF(
   const now = new Date().toLocaleString('ar-EG');
   const pColor = ps.primaryColor || '#667eea';
   const pColorDark = adjustColor(pColor, -30);
-  const pageSize = ps.pageSize || 'A4';
+  const allColumns: { key: keyof FieldNames; label: string; value: (device: Device) => string }[] = [
+    { key: 'department', label: fn.department, value: (d) => d.department },
+    { key: 'deviceName', label: fn.deviceName, value: (d) => d.deviceName },
+    { key: 'brand', label: fn.brand, value: (d) => d.brand },
+    { key: 'model', label: fn.model, value: (d) => d.model },
+    { key: 'serialNumber', label: fn.serialNumber, value: (d) => d.serialNumber },
+    { key: 'originCountry', label: fn.originCountry, value: (d) => d.originCountry || '-' },
+    { key: 'supplyDate', label: fn.supplyDate, value: (d) => d.supplyDate || '-' },
+    { key: 'maintenanceContract', label: fn.maintenanceContract, value: (d) => d.maintenanceContract || 'لا يوجد' },
+    { key: 'condition', label: fn.condition, value: (d) => d.condition },
+    { key: 'notes', label: fn.notes, value: (d) => d.notes },
+  ];
+  const columns = allColumns.filter((column) => ps.printFields?.[column.key] !== false);
 
   const rows = data
-    .map((d, i) => {
-      const cls = isGoodCondition(d.condition) ? 'good' : isBadCondition(d.condition) ? 'bad' : '';
-      return `
-      <tr class="${cls}">
-        <td>${i + 1}</td>
-        <td>${escapeHtml(d.department)}</td>
-        <td>${escapeHtml(d.deviceName)}</td>
-        <td>${escapeHtml(d.brand)}</td>
-        <td>${escapeHtml(d.model)}</td>
-        <td>${escapeHtml(d.serialNumber)}</td>
-        <td>${escapeHtml(d.originCountry || '-')}</td>
-        <td>${escapeHtml(d.supplyDate || '-')}</td>
-        <td>${escapeHtml(d.maintenanceContract || 'لا يوجد')}</td>
-        <td>${escapeHtml(d.condition)}</td>
-        <td>${escapeHtml(d.notes)}</td>
-      </tr>`;
+    .map((device, i) => {
+      const cls = ps.highlightConditions
+        ? isGoodCondition(device.condition) ? 'good' : isBadCondition(device.condition) ? 'bad' : ''
+        : '';
+      return `<tr class="${cls}">${
+        ps.showRowNumbers ? `<td>${i + 1}</td>` : ''
+      }${columns.map((column) => `<td>${escapeHtml(column.value(device))}</td>`).join('')}</tr>`;
     })
     .join('');
+  const tableHeaders = `${ps.showRowNumbers ? '<th>#</th>' : ''}${columns
+    .map((column) => `<th>${escapeHtml(column.label)}</th>`)
+    .join('')}`;
 
   const watermarkCSS =
     ps.showWatermark && ps.watermark
@@ -262,10 +290,10 @@ export function exportToPDF(
         };z-index:10;pointer-events:none}.watermark img{max-width:400px;max-height:400px}`
       : '';
 
-  const headerLogoHTML = ps.headerLogo
+  const headerLogoHTML = ps.showHeaderLogo && ps.headerLogo
     ? `<img src="${ps.headerLogo}" style="max-height:50px;max-width:120px;object-fit:contain;margin-bottom:6px;border-radius:6px">`
     : '';
-  const footerLogoHTML = ps.footerLogo
+  const footerLogoHTML = ps.showFooterLogo && ps.footerLogo
     ? `<img src="${ps.footerLogo}" style="max-height:20px;max-width:40px;object-fit:contain;vertical-align:middle;margin:0 6px">`
     : '';
 
@@ -279,31 +307,23 @@ export function exportToPDF(
       .header h1{font-size:18px;font-weight:900}
       .header p{font-size:11px;opacity:.9;margin-top:4px}
       .header .subtitle{font-size:12px;opacity:.92;margin-top:2px}
-      table{width:100%;border-collapse:collapse;font-size:10px;position:relative;z-index:1}
+      .print-table{width:100%;border-collapse:collapse;font-size:10px;position:relative;z-index:1}
       th{background:${pColor};color:#fff;padding:8px 6px;font-weight:700;font-size:10px;text-align:right}
-      td{padding:6px;border-bottom:1px solid #e2e8f0;vertical-align:top}
-      tr.good td{background:rgba(16,185,129,0.08)}
-      tr.bad td{background:rgba(244,63,94,0.08)}
+      td{border-bottom:1px solid #e2e8f0;vertical-align:top}
       .footer{text-align:center;margin-top:14px;font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:10px;position:relative;z-index:1}
       ${watermarkCSS}
-      @media print{@page{size:${pageSize};margin:1cm}body{padding:8px}}
+      ${getPrintLayoutCSS(ps)}
+      @media print{body{padding:0}}
     </style></head><body>
     ${ps.showWatermark && ps.watermark ? `<div class="watermark"><img src="${ps.watermark}" alt=""></div>` : ''}
-    <div class="header">
+    ${ps.showHeader ? `<div class="header">
       ${headerLogoHTML}
       <h1>${escapeHtml(facility)}</h1>
       ${subtitle ? `<div class="subtitle">${escapeHtml(subtitle)}</div>` : ''}
       <p>${escapeHtml(title)} | إجمالي: ${data.length} جهاز${ps.showDate ? ` | تاريخ الطباعة: ${escapeHtml(now)}` : ''}</p>
-    </div>
-    <table><thead><tr>
-      <th>#</th><th>${escapeHtml(fn.department)}</th><th>${escapeHtml(fn.deviceName)}</th><th>${escapeHtml(fn.brand)}</th>
-      <th>${escapeHtml(fn.model)}</th><th>${escapeHtml(fn.serialNumber)}</th><th>${escapeHtml(fn.originCountry)}</th>
-      <th>${escapeHtml(fn.supplyDate)}</th><th>${escapeHtml(fn.maintenanceContract)}</th><th>${escapeHtml(fn.condition)}</th><th>${escapeHtml(fn.notes)}</th>
-    </tr></thead><tbody>${rows}</tbody></table>
-    <div class="footer">
-      ${footerLogoHTML}${escapeHtml(ps.footerText || 'DESIGNED BY : MAHMOUD SANAD')} | إجمالي الأجهزة: ${data.length}
-      ${ps.showPageNumbers ? ' | صفحة 1' : ''}
-    </div>
+    </div>` : ''}
+    <table class="print-table"><thead><tr>${tableHeaders}</tr></thead><tbody>${rows}</tbody></table>
+    ${ps.showFooter ? `<div class="footer">${footerLogoHTML}${escapeHtml(ps.footerText || 'DESIGNED BY : MAHMOUD SANAD')} | إجمالي الأجهزة: ${data.length}</div>` : ''}
     <script>window.onload=()=>window.print()</script></body></html>`;
 
   const win = window.open('', '_blank');
@@ -328,10 +348,10 @@ export function printDeviceReport(
   const logs = device.maintenanceLogs || [];
   const devicePhotos = includePhotos ? device.photos || [] : [];
 
-  const headerLogoHTML = ps.headerLogo
+  const headerLogoHTML = ps.showHeaderLogo && ps.headerLogo
     ? `<img src="${ps.headerLogo}" style="max-height:48px;max-width:120px;object-fit:contain;margin-bottom:6px;border-radius:6px">`
     : '';
-  const footerLogoHTML = ps.footerLogo
+  const footerLogoHTML = ps.showFooterLogo && ps.footerLogo
     ? `<img src="${ps.footerLogo}" style="max-height:20px;max-width:40px;object-fit:contain;vertical-align:middle;margin:0 6px">`
     : '';
   const watermarkCSS =
@@ -346,7 +366,7 @@ export function printDeviceReport(
         .map(
           (l, i) => `
         <tr>
-          <td>${i + 1}</td>
+          ${ps.showRowNumbers ? `<td>${i + 1}</td>` : ''}
           <td>${escapeHtml(l.date || '-')}</td>
           <td><strong>${escapeHtml(l.type || '-')}</strong></td>
           <td>${escapeHtml(l.performedBy || '-')}</td>
@@ -367,7 +387,7 @@ export function printDeviceReport(
         </tr>`
         )
         .join('')
-    : `<tr><td colspan="9" style="text-align:center;padding:18px;color:#64748b">لا توجد سجلات صيانة مسجلة لهذا الجهاز حتى الآن</td></tr>`;
+    : `<tr><td colspan="${ps.showRowNumbers ? 9 : 8}" style="text-align:center;padding:18px;color:#64748b">لا توجد سجلات صيانة مسجلة لهذا الجهاز حتى الآن</td></tr>`;
 
   const photosBlock = devicePhotos.length
     ? `<div class="section">
@@ -393,7 +413,7 @@ export function printDeviceReport(
       .spec-item{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px}
       .spec-k{font-size:10px;color:#64748b;font-weight:600}
       .spec-v{font-size:12px;font-weight:800;color:#0f172a;margin-top:2px}
-      table{width:100%;border-collapse:collapse;font-size:10px}
+      .print-table{width:100%;border-collapse:collapse;font-size:10px}
       th{background:${pColor};color:#fff;padding:7px 6px;text-align:right;font-weight:700}
       td{padding:6px;border-bottom:1px solid #e2e8f0;vertical-align:top}
       .photos-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -402,15 +422,16 @@ export function printDeviceReport(
       .mini-photos img{width:46px;height:46px;object-fit:cover;border-radius:5px;border:1px solid #cbd5e1}
       .footer{text-align:center;margin-top:14px;font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:8px}
       ${watermarkCSS}
-      @media print{@page{size:${ps.pageSize || 'A4'};margin:1cm}body{padding:0}}
+      ${getPrintLayoutCSS(ps)}
+      @media print{body{padding:0}}
     </style></head><body>
     ${ps.showWatermark && ps.watermark ? `<div class="watermark"><img src="${ps.watermark}" alt=""></div>` : ''}
-    <div class="header">
+    ${ps.showHeader ? `<div class="header">
       ${headerLogoHTML}
       <h1>${escapeHtml(facility)}</h1>
       ${ps.headerSubtitle ? `<div>${escapeHtml(ps.headerSubtitle)}</div>` : ''}
-      <p>التقرير الفني وسجل الصيانة للجهاز | تاريخ التقرير: ${escapeHtml(now)}</p>
-    </div>
+      <p>التقرير الفني وسجل الصيانة للجهاز${ps.showDate ? ` | تاريخ التقرير: ${escapeHtml(now)}` : ''}</p>
+    </div>` : ''}
 
     <div class="section">
       <h3>🔬 بيانات الجهاز الأساسية</h3>
@@ -436,10 +457,10 @@ export function printDeviceReport(
 
     <div class="section">
       <h3>🔧 سجل عمليات الصيانة (${logs.length})</h3>
-      <table>
+      <table class="print-table">
         <thead>
           <tr>
-            <th>#</th><th>التاريخ</th><th>نوع الصيانة</th><th>الجهة / المهندس</th>
+            ${ps.showRowNumbers ? '<th>#</th>' : ''}<th>التاريخ</th><th>نوع الصيانة</th><th>الجهة / المهندس</th>
             <th>قطع الغيار</th><th>التكلفة</th><th>الحالة بعد الصيانة</th><th>الصيانة القادمة</th><th>ملاحظات وتقارير</th>
           </tr>
         </thead>
@@ -447,9 +468,7 @@ export function printDeviceReport(
       </table>
     </div>
 
-    <div class="footer">
-      ${footerLogoHTML}${escapeHtml(ps.footerText || 'DESIGNED BY : MAHMOUD SANAD')}
-    </div>
+    ${ps.showFooter ? `<div class="footer">${footerLogoHTML}${escapeHtml(ps.footerText || 'DESIGNED BY : MAHMOUD SANAD')}</div>` : ''}
     <script>window.onload=()=>window.print()</script></body></html>`;
 
   const win = window.open('', '_blank');
@@ -472,16 +491,25 @@ export function printContractReport(
   const now = new Date().toLocaleString('ar-EG');
   const status = getContractStatus(contract.startDate, contract.endDate);
 
-  const headerLogoHTML = ps.headerLogo
+  const headerLogoHTML = ps.showHeaderLogo && ps.headerLogo
     ? `<img src="${ps.headerLogo}" style="max-height:48px;max-width:120px;object-fit:contain;margin-bottom:6px;border-radius:6px">`
     : '';
+  const footerLogoHTML = ps.showFooterLogo && ps.footerLogo
+    ? `<img src="${ps.footerLogo}" style="max-height:20px;max-width:40px;object-fit:contain;vertical-align:middle;margin:0 6px">`
+    : '';
+  const watermarkCSS =
+    ps.showWatermark && ps.watermark
+      ? `.watermark{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-35deg);opacity:${
+          (ps.watermarkOpacity || 12) / 100
+        };z-index:10;pointer-events:none}.watermark img{max-width:360px;max-height:360px}`
+      : '';
 
   const devicesRows = linkedDevices.length
     ? linkedDevices
         .map(
           (d, i) => `
-        <tr>
-          <td>${i + 1}</td>
+        <tr class="${ps.highlightConditions ? isGoodCondition(d.condition) ? 'good' : isBadCondition(d.condition) ? 'bad' : '' : ''}">
+          ${ps.showRowNumbers ? `<td>${i + 1}</td>` : ''}
           <td>${escapeHtml(d.department)}</td>
           <td><strong>${escapeHtml(d.deviceName)}</strong></td>
           <td>${escapeHtml(d.brand || '-')}</td>
@@ -491,14 +519,14 @@ export function printContractReport(
         </tr>`
         )
         .join('')
-    : `<tr><td colspan="7" style="text-align:center;padding:14px;color:#64748b">لا توجد أجهزة مرتبطة بهذا العقد</td></tr>`;
+    : `<tr><td colspan="${ps.showRowNumbers ? 7 : 6}" style="text-align:center;padding:14px;color:#64748b">لا توجد أجهزة مرتبطة بهذا العقد</td></tr>`;
 
   const visitsRows = (contract.visits || []).length
     ? contract.visits
         .map(
           (v, i) => `
         <tr>
-          <td>${i + 1}</td>
+          ${ps.showRowNumbers ? `<td>${i + 1}</td>` : ''}
           <td>${escapeHtml(v.date || '-')}</td>
           <td><strong>${escapeHtml(v.visitType || '-')}</strong></td>
           <td>${escapeHtml(v.engineerName || '-')}</td>
@@ -513,7 +541,7 @@ export function printContractReport(
         </tr>`
         )
         .join('')
-    : `<tr><td colspan="5" style="text-align:center;padding:14px;color:#64748b">لا توجد زيارات مسجلة</td></tr>`;
+    : `<tr><td colspan="${ps.showRowNumbers ? 5 : 4}" style="text-align:center;padding:14px;color:#64748b">لا توجد زيارات مسجلة</td></tr>`;
 
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head>
     <meta charset="UTF-8"><title>تقرير عقد صيانة - ${escapeHtml(contract.companyName)}</title>
@@ -529,19 +557,23 @@ export function printContractReport(
       .box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px}
       .k{font-size:10px;color:#64748b}
       .v{font-size:12px;font-weight:800;color:#0f172a;margin-top:2px}
-      table{width:100%;border-collapse:collapse;font-size:10px}
+      .print-table{width:100%;border-collapse:collapse;font-size:10px}
       th{background:${pColor};color:#fff;padding:7px 6px;text-align:right}
       td{padding:6px;border-bottom:1px solid #e2e8f0;vertical-align:top}
       .mini-photos{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
       .mini-photos img{width:48px;height:48px;object-fit:cover;border-radius:5px;border:1px solid #cbd5e1}
       .footer{text-align:center;margin-top:14px;font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:8px}
-      @media print{@page{size:${ps.pageSize || 'A4'};margin:1cm}body{padding:0}}
+      ${watermarkCSS}
+      ${getPrintLayoutCSS(ps)}
+      @media print{body{padding:0}}
     </style></head><body>
-    <div class="header">
+    ${ps.showWatermark && ps.watermark ? `<div class="watermark"><img src="${ps.watermark}" alt=""></div>` : ''}
+    ${ps.showHeader ? `<div class="header">
       ${headerLogoHTML}
       <h1>${escapeHtml(facility)}</h1>
-      <p>تقرير عقد الصيانة: ${escapeHtml(contract.companyName)} | ${escapeHtml(now)}</p>
-    </div>
+      ${ps.headerSubtitle ? `<div>${escapeHtml(ps.headerSubtitle)}</div>` : ''}
+      <p>تقرير عقد الصيانة: ${escapeHtml(contract.companyName)}${ps.showDate ? ` | ${escapeHtml(now)}` : ''}</p>
+    </div>` : ''}
 
     <div class="section">
       <h3>🏢 بيانات الشركة والعقد</h3>
@@ -561,21 +593,21 @@ export function printContractReport(
 
     <div class="section">
       <h3>🔬 الأجهزة المشمولة بالعقد (${linkedDevices.length})</h3>
-      <table>
-        <thead><tr><th>#</th><th>${escapeHtml(fn.department)}</th><th>${escapeHtml(fn.deviceName)}</th><th>${escapeHtml(fn.brand)}</th><th>${escapeHtml(fn.model)}</th><th>${escapeHtml(fn.serialNumber)}</th><th>${escapeHtml(fn.condition)}</th></tr></thead>
+      <table class="print-table">
+        <thead><tr>${ps.showRowNumbers ? '<th>#</th>' : ''}<th>${escapeHtml(fn.department)}</th><th>${escapeHtml(fn.deviceName)}</th><th>${escapeHtml(fn.brand)}</th><th>${escapeHtml(fn.model)}</th><th>${escapeHtml(fn.serialNumber)}</th><th>${escapeHtml(fn.condition)}</th></tr></thead>
         <tbody>${devicesRows}</tbody>
       </table>
     </div>
 
     <div class="section">
       <h3>📅 سجل الزيارات (${(contract.visits || []).length})</h3>
-      <table>
-        <thead><tr><th>#</th><th>التاريخ</th><th>نوع الزيارة</th><th>المهندس</th><th>التفاصيل والصور</th></tr></thead>
+      <table class="print-table">
+        <thead><tr>${ps.showRowNumbers ? '<th>#</th>' : ''}<th>التاريخ</th><th>نوع الزيارة</th><th>المهندس</th><th>التفاصيل والصور</th></tr></thead>
         <tbody>${visitsRows}</tbody>
       </table>
     </div>
 
-    <div class="footer">${escapeHtml(ps.footerText || 'DESIGNED BY : MAHMOUD SANAD')}</div>
+    ${ps.showFooter ? `<div class="footer">${footerLogoHTML}${escapeHtml(ps.footerText || 'DESIGNED BY : MAHMOUD SANAD')}</div>` : ''}
     <script>window.onload=()=>window.print()</script></body></html>`;
 
   const win = window.open('', '_blank');
