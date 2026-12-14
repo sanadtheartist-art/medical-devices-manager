@@ -85,23 +85,40 @@ export function parseExcelFile(file: File): Promise<{ devices: Device[]; sheetNa
   });
 }
 
-export function exportToExcel(data: Device[], filename: string, fn: FieldNames): void {
-  const exportData = data.map((d, i) => ({
-    '#': i + 1,
-    [fn.department]: d.department,
-    [fn.deviceName]: d.deviceName,
-    [fn.brand]: d.brand,
-    [fn.model]: d.model,
-    [fn.serialNumber]: d.serialNumber,
-    [fn.originCountry]: d.originCountry || '',
-    [fn.supplyDate]: d.supplyDate || '',
-    [fn.maintenanceContract]: d.maintenanceContract || 'لا يوجد',
-    [fn.condition]: d.condition,
-    [fn.notes]: d.notes,
-  }));
+export interface ExcelExportOptions {
+  includePhotoLinks?: boolean;
+}
+
+export function exportToExcel(
+  data: Device[],
+  filename: string,
+  fn: FieldNames,
+  options: ExcelExportOptions = {}
+): void {
+  const includePhotoLinks = Boolean(options.includePhotoLinks);
+
+  const exportData = data.map((d, i) => {
+    const row: Record<string, string | number> = {
+      '#': i + 1,
+      [fn.department]: d.department,
+      [fn.deviceName]: d.deviceName,
+      [fn.brand]: d.brand,
+      [fn.model]: d.model,
+      [fn.serialNumber]: d.serialNumber,
+      [fn.originCountry]: d.originCountry || '',
+      [fn.supplyDate]: d.supplyDate || '',
+      [fn.maintenanceContract]: d.maintenanceContract || 'لا يوجد',
+      [fn.condition]: d.condition,
+      [fn.notes]: d.notes,
+    };
+    if (includePhotoLinks) {
+      row['روابط الصور'] = (d.photos || []).join('\n');
+    }
+    return row;
+  });
 
   const ws = XLSX.utils.json_to_sheet(exportData);
-  ws['!cols'] = [
+  const cols = [
     { wch: 5 },
     { wch: 16 },
     { wch: 22 },
@@ -114,6 +131,10 @@ export function exportToExcel(data: Device[], filename: string, fn: FieldNames):
     { wch: 14 },
     { wch: 28 },
   ];
+  if (includePhotoLinks) {
+    cols.push({ wch: 48 });
+  }
+  ws['!cols'] = cols;
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'الأجهزة الطبية');
   const dateStr = new Date().toLocaleDateString('ar-EG').replace(/\//g, '-');

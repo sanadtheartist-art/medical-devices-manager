@@ -26,6 +26,8 @@ export function ExportTab() {
   const fieldNames = useAppStore((s) => s.fieldNames);
   const printSettings = useAppStore((s) => s.printSettings);
   const facilityName = useAppStore((s) => s.facilityName);
+  const includePhotoLinksInExcel = useAppStore((s) => s.includePhotoLinksInExcel);
+  const setIncludePhotoLinksInExcel = useAppStore((s) => s.setIncludePhotoLinksInExcel);
 
   const [search, setSearch] = useState('');
   const [range, setRange] = useState<'all' | 'first10' | 'first25' | 'first50' | 'last10' | 'last25'>('all');
@@ -70,7 +72,9 @@ export function ExportTab() {
       return;
     }
     if (fmt === 'excel') {
-      exportToExcel(list, filePrefix, fieldNames);
+      exportToExcel(list, filePrefix, fieldNames, {
+        includePhotoLinks: includePhotoLinksInExcel,
+      });
       toast.success('تم تصدير البيانات إلى Excel بنجاح');
     } else if (fmt === 'pdf') {
       const ok = exportToPDF(list, pdfTitle, fieldNames, printSettings, facilityName);
@@ -100,6 +104,25 @@ export function ExportTab() {
 
   return (
     <div className="space-y-4">
+      {/* Excel Photo Links Option */}
+      <div className="theme-card rounded-2xl px-5 py-3.5 flex items-center justify-between gap-3 flex-wrap">
+        <label className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-bold cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={includePhotoLinksInExcel}
+            onChange={(e) => setIncludePhotoLinksInExcel(e.target.checked)}
+            className="w-4 h-4"
+            style={{ accentColor: 'var(--primary)' }}
+          />
+          <span>تضمين عمود روابط الصور (Cloudinary) عند التصدير إلى Excel</span>
+        </label>
+        <span className="text-[11px]" style={{ color: 'var(--text-light)' }}>
+          {includePhotoLinksInExcel
+            ? 'سيتم إضافة عمود "روابط الصور" في ملفات Excel فقط'
+            : 'معطّل افتراضياً — ملفات Excel بدون روابط صور'}
+        </span>
+      </div>
+
       {/* Full Export */}
       <div className="theme-card rounded-2xl p-5 space-y-3">
         <h4 className="text-sm font-extrabold">📤 تصدير كامل — جميع الأجهزة ({devices.length})</h4>

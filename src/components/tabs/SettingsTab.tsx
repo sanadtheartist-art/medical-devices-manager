@@ -40,6 +40,8 @@ export function SettingsTab() {
   const fieldNames = useAppStore((s) => s.fieldNames);
   const printSettings = useAppStore((s) => s.printSettings);
   const cloudinarySettings = useAppStore((s) => s.cloudinarySettings) ?? DEFAULT_CLOUDINARY_SETTINGS;
+  const includePhotoLinksInExcel = useAppStore((s) => s.includePhotoLinksInExcel);
+  const setIncludePhotoLinksInExcel = useAppStore((s) => s.setIncludePhotoLinksInExcel);
 
   const updateFacilitySettings = useAppStore((s) => s.updateFacilitySettings);
   const updatePrintSettings = useAppStore((s) => s.updatePrintSettings);
@@ -260,10 +262,25 @@ export function SettingsTab() {
             <h3 className="text-sm sm:text-base font-extrabold">إدارة البيانات والنسخ الاحتياطي</h3>
           </div>
           <div className="p-5 flex flex-col gap-2.5">
+            <label
+              className="inline-flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-xl border cursor-pointer select-none"
+              style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}
+            >
+              <input
+                type="checkbox"
+                checked={includePhotoLinksInExcel}
+                onChange={(e) => setIncludePhotoLinksInExcel(e.target.checked)}
+                className="w-4 h-4"
+                style={{ accentColor: 'var(--primary)' }}
+              />
+              <span>تضمين روابط الصور في النسخة الاحتياطية Excel</span>
+            </label>
             <button
               type="button"
               onClick={() => {
-                exportToExcel(devices, 'backup', fieldNames);
+                exportToExcel(devices, 'backup', fieldNames, {
+                  includePhotoLinks: includePhotoLinksInExcel,
+                });
                 toast.success('تم تنزيل النسخة الاحتياطية Excel');
               }}
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition cursor-pointer"

@@ -53,6 +53,8 @@ export function ViewTab() {
   const printSettings = useAppStore((s) => s.printSettings);
   const facilityName = useAppStore((s) => s.facilityName);
   const undoStack = useAppStore((s) => s.undoStack);
+  const includePhotoLinksInExcel = useAppStore((s) => s.includePhotoLinksInExcel);
+  const setIncludePhotoLinksInExcel = useAppStore((s) => s.setIncludePhotoLinksInExcel);
   const setEditingDeviceIndex = useAppStore((s) => s.setEditingDeviceIndex);
   const setDuplicateSourceIndex = useAppStore((s) => s.setDuplicateSourceIndex);
   const patchDeviceField = useAppStore((s) => s.patchDeviceField);
@@ -596,7 +598,9 @@ export function ViewTab() {
       return;
     }
     if (fmt === 'excel') {
-      exportToExcel(sourceList, 'devices_export', fieldNames);
+      exportToExcel(sourceList, 'devices_export', fieldNames, {
+        includePhotoLinks: includePhotoLinksInExcel,
+      });
       toast.success('تم تصدير البيانات إلى Excel بنجاح');
     } else {
       const ok = exportToPDF(sourceList, label, fieldNames, printSettings, facilityName);
@@ -734,6 +738,19 @@ export function ViewTab() {
               <FileXls size={15} weight="bold" />
               <span>تصدير Excel</span>
             </button>
+            <label
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer select-none"
+              style={{ borderColor: 'var(--border)', color: 'var(--text-light)' }}
+              title="إضافة عمود روابط صور Cloudinary عند التصدير إلى Excel"
+            >
+              <input
+                type="checkbox"
+                checked={includePhotoLinksInExcel}
+                onChange={(e) => setIncludePhotoLinksInExcel(e.target.checked)}
+                style={{ accentColor: 'var(--primary)' }}
+              />
+              <span>روابط الصور في Excel</span>
+            </label>
             <button
               type="button"
               onClick={() => handleExportCurrent('pdf')}

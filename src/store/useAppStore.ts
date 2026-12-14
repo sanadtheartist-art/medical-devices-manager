@@ -167,10 +167,12 @@ interface AppStoreState extends PersistedPayload {
   snapshotDevices: Device[];
   snapshotsLoading: boolean;
   snapshotsError: string;
+  includePhotoLinksInExcel: boolean;
 
   setTheme: (theme: ThemeName) => void;
   cycleTheme: () => void;
   setActiveTab: (tab: TabId) => void;
+  setIncludePhotoLinksInExcel: (val: boolean) => void;
   setEditingDeviceIndex: (idx: number | null, refs?: Device[] | null) => void;
   setDuplicateSourceIndex: (idx: number | null) => void;
   setAuthState: (userEmail: string | null, authChecking?: boolean) => void;
@@ -266,6 +268,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   snapshotDevices: loadCachedSnapshotDevices(),
   snapshotsLoading: false,
   snapshotsError: '',
+  includePhotoLinksInExcel: false,
 
   setTheme: (theme) => {
     const valid = THEMES.includes(theme) ? theme : 'dark-blue';
@@ -281,6 +284,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   },
 
   setActiveTab: (tab) => set({ activeTab: tab }),
+  setIncludePhotoLinksInExcel: (val) => set({ includePhotoLinksInExcel: val }),
   setEditingDeviceIndex: (idx, refs) =>
     set((s) => ({
       editingDeviceIndex: idx,
